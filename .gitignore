@@ -1,0 +1,10 @@
+# Python
+backend/.venv/
+__pycache__/
+.pytest_cache/
+
+# Flutter
+rx_care/.dart_tool/
+rx_care/build/
+rx_care/.flutter-plugins-dependencies
+rx_care/pubspec.lock
