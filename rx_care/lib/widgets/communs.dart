@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
 import '../models.dart';
 import '../theme.dart';
 
@@ -37,7 +38,7 @@ class EnTeteEncre extends StatelessWidget {
                     if (retour)
                       IconButton(
                         onPressed: () => Navigator.of(context).maybePop(),
-                        tooltip: 'Retour',
+                        tooltip: tr('Retour'),
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.white.withValues(alpha: 0.08),
                         ),
@@ -181,7 +182,10 @@ class NomMedicament extends StatelessWidget {
   Widget build(BuildContext context) {
     final couleur = blanc ? Colors.white : encre;
     final douce = blanc ? Colors.white.withValues(alpha: 0.72) : texteDoux;
-    final details = [m.dosage, m.forme].where((t) => t.isNotEmpty).join(', ');
+    final details = [
+      m.dosage,
+      tr(m.forme),
+    ].where((t) => t.isNotEmpty).join(', ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -209,23 +213,46 @@ class NomMedicament extends StatelessWidget {
   }
 }
 
-/// Pastille de statut : point lumineux + libellé.
+/// Pastille de niveau de stock : point lumineux + libellé.
 class PastilleStatut extends StatelessWidget {
   const PastilleStatut(this.statut, {super.key});
 
+  /// disponible, peu, rupture, inconnu
   final String statut;
 
   static (String, Color) libelle(String statut) => switch (statut) {
-    'disponible' => ('Disponible', vertCroix),
-    'partiel' => ('Stock limité', ambrePartiel),
-    _ => ('Pas en stock', briqueNon),
+    'disponible' => (tr('Disponible'), vertCroix),
+    'peu' => (tr('Peu de stock'), ambrePartiel),
+    'rupture' => (tr('Rupture'), briqueNon),
+    _ => (tr('Stock inconnu'), texteDoux),
   };
 
   @override
   Widget build(BuildContext context) {
     final (texte, couleur) = libelle(statut);
+    return Etiquette(texte, couleur: couleur, point: true);
+  }
+}
+
+/// Petite étiquette arrondie (statut, « De garde », « Fermée »…).
+class Etiquette extends StatelessWidget {
+  const Etiquette(
+    this.texte, {
+    super.key,
+    required this.couleur,
+    this.point = false,
+    this.icone,
+  });
+
+  final String texte;
+  final Color couleur;
+  final bool point;
+  final IconData? icone;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 10, 4),
       decoration: BoxDecoration(
         color: couleur.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
@@ -233,18 +260,23 @@ class PastilleStatut extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: couleur,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(color: couleur.withValues(alpha: 0.5), blurRadius: 6),
-              ],
+          if (point)
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: couleur,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: couleur.withValues(alpha: 0.5),
+                    blurRadius: 6,
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 7),
+          if (icone != null) Icon(icone, size: 14, color: couleur),
+          if (point || icone != null) const SizedBox(width: 6),
           Text(
             texte,
             style: TextStyle(
@@ -333,12 +365,12 @@ class MessageErreur extends StatelessWidget {
     return MessageEtat(
       icone: Icons.wifi_off_rounded,
       couleur: briqueNon,
-      titre: 'Serveur RX Care injoignable',
+      titre: tr('Serveur RX Care injoignable'),
       texte: erreur.toString(),
       action: OutlinedButton.icon(
         onPressed: reessayer,
         icon: const Icon(Icons.refresh_rounded),
-        label: const Text('Réessayer'),
+        label: Text(tr('Réessayer')),
       ),
     );
   }

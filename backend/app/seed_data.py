@@ -1,6 +1,6 @@
-"""Données de démonstration : catalogue de médicaments et pharmacies du Grand Tunis.
+"""Données de démonstration : catalogue de médicaments, pharmacies du Grand Tunis et liste de l'Ordre.
 
-Les pharmacies sont fictives (noms génériques, positions approximatives).
+Les pharmacies, les pharmaciens et les numéros de téléphone sont fictifs.
 """
 import math
 import unicodedata
@@ -49,27 +49,84 @@ MEDICAMENTS = [
     ("cholecalciferol-200000", "Cholécalciférol (vitamine D3)", "200 000 UI", "ampoule buvable"),
 ]
 
+# Noms commerciaux courants en Tunisie : l'ordonnance porte souvent la marque, pas la DCI.
+MARQUES = {
+    "metformine-850": ["Glucophage 850", "Metforal 850"],
+    "metformine-1000": ["Glucophage 1000", "Metforal 1000"],
+    "glibenclamide-5": ["Daonil"],
+    "gliclazide-60": ["Diamicron 60"],
+    "insuline-glargine-100": ["Lantus", "Toujeo"],
+    "insuline-asparte-100": ["NovoRapid"],
+    "amlodipine-5": ["Amlor"],
+    "losartan-50": ["Cozaar"],
+    "bisoprolol-5": ["Concor", "Cardensiel"],
+    "furosemide-40": ["Lasilix"],
+    "atorvastatine-20": ["Tahor", "Lipitor"],
+    "clopidogrel-75": ["Plavix"],
+    "warfarine-5": ["Coumadine"],
+    "enoxaparine-4000": ["Lovenox"],
+    "levothyroxine-50": ["Levothyrox 50", "L-Thyroxine 50"],
+    "levothyroxine-100": ["Levothyrox 100", "L-Thyroxine 100"],
+    "salbutamol-100": ["Ventoline"],
+    "budesonide-formoterol": ["Symbicort"],
+    "omeprazole-20": ["Mopral"],
+    "paracetamol-1000": ["Doliprane 1000", "Efferalgan 1g", "Panadol"],
+    "amoxicilline-1000": ["Clamoxyl", "Hiconcil"],
+    "amoxicilline-clavulanique": ["Augmentin"],
+    "azithromycine-500": ["Zithromax"],
+    "prednisolone-20": ["Solupred"],
+    "methotrexate-2-5": ["Novatrex"],
+    "valproate-500": ["Dépakine 500"],
+    "carbamazepine-200": ["Tégrétol"],
+    "levetiracetam-500": ["Keppra"],
+    "sertraline-50": ["Zoloft"],
+    "cholecalciferol-200000": ["Uvedose", "Vitamine D3 Bon"],
+}
+
 NOMS_PHARMACIES = [
     "Ibn Sina", "El Amal", "Ennour", "Errahma", "Les Jasmins", "Avicenne", "El Hana",
     "Essalem", "Pasteur", "El Yasmine", "Ennasr", "Echifa", "Ibn Rochd", "El Wafa",
     "Les Oliviers", "El Manar", "Ezzouhour", "Les Orangers", "El Bassatine", "Errabii",
 ]
 
+PRENOMS = [
+    "Sami", "Leïla", "Mehdi", "Ines", "Karim", "Salma", "Hatem", "Rim", "Walid", "Nour",
+    "Anis", "Sonia", "Fares", "Amira", "Yassine", "Olfa", "Bilel", "Hela", "Nabil", "Emna",
+]
+INITIALES = "BCDFGHJKLMNRST"
+
 # Nombre de pharmacies de démonstration par délégation (le gouvernorat pilote, l'Ariana, en a plus)
 PAR_DELEGATION = {"ariana": 3, "tunis": 2, "ben-arous": 2, "manouba": 2}
 
 
 def documents_medicaments() -> list[dict]:
-    return [
-        {
-            "_id": code,
-            "nom": nom,
-            "dosage": dosage,
-            "forme": forme,
-            "recherche": normaliser(f"{nom} {dosage}"),
-        }
-        for code, nom, dosage, forme in MEDICAMENTS
-    ]
+    docs = []
+    for code, nom, dosage, forme in MEDICAMENTS:
+        marques = MARQUES.get(code, [])
+        docs.append(
+            {
+                "_id": code,
+                "nom": nom,
+                "dosage": dosage,
+                "forme": forme,
+                "marques": marques,
+                "recherche": normaliser(" ".join([nom, dosage, *marques])),
+            }
+        )
+    return docs
+
+
+def numero_ordre(n: int) -> str:
+    return str(10001 + n)
+
+
+def telephone_pharmacien(n: int) -> str:
+    return f"98{n + 1:06d}"
+
+
+def a_un_compte(n: int) -> bool:
+    """Toutes les officines de démo ont un compte, sauf une sur dix (pour tester l'inscription)."""
+    return n % 10 != 9
 
 
 def documents_pharmacies() -> list[dict]:
@@ -91,11 +148,44 @@ def documents_pharmacies() -> list[dict]:
                         "adresse": f"{d['nom']}, {d['gouvernorat_nom']}",
                         "delegation": code,
                         "gouvernorat": gouv_code,
+                        "rang": i,
+                        "numero": n,
+                        "telephone": f"71{(n * 7919) % 1000000:06d}",
                         "location": {
                             "type": "Point",
                             "coordinates": [round(d["lng"] + dlng, 5), round(d["lat"] + dlat, 5)],
                         },
+                        "horaires": {"ouverture": "08:00", "fermeture": "20:00"},
+                        "en_pause": False,
+                        # Toutes les officines de démo ont déjà branché leur logiciel (lecture seule)
+                        "logiciel": {"nom": "Officine Pro (démo)", "cle": "RO-DEMO"},
                     }
                 )
                 n += 1
     return docs
+
+
+def documents_ordre(pharmacies: list[dict]) -> list[dict]:
+    """Liste (fictive) du Conseil de l'Ordre : un titulaire par officine."""
+    return [
+        {
+            "_id": numero_ordre(p["numero"]),
+            "nom": f"{PRENOMS[p['numero'] % len(PRENOMS)]} {INITIALES[p['numero'] % len(INITIALES)]}.",
+            "pharmacie_id": p["_id"],
+        }
+        for p in pharmacies
+    ]
+
+
+def documents_pharmaciens(pharmacies: list[dict]) -> list[dict]:
+    return [
+        {
+            "_id": f"pharmacien-{p['numero']}",
+            "numero_ordre": numero_ordre(p["numero"]),
+            "nom": f"{PRENOMS[p['numero'] % len(PRENOMS)]} {INITIALES[p['numero'] % len(INITIALES)]}.",
+            "telephone": telephone_pharmacien(p["numero"]),
+            "pharmacie_id": p["_id"],
+        }
+        for p in pharmacies
+        if a_un_compte(p["numero"])
+    ]

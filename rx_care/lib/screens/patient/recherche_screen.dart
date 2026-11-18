@@ -1,17 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../api.dart';
+import '../../i18n.dart';
 import '../../models.dart';
+import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/communs.dart';
 import '../../widgets/selecteur_zone.dart';
 import 'resultats_screen.dart';
+import 'zone_profil.dart';
 
-/// Zone conservée pendant la session, pour ne pas la redemander.
-ZoneChoisie? _derniereZone;
-
+/// Recherche par nom (marque ou molécule), au clavier ou à la voix, avec autocomplétion.
 class RechercheScreen extends StatefulWidget {
   const RechercheScreen({super.key});
 
@@ -21,56 +23,85 @@ class RechercheScreen extends StatefulWidget {
 
 class _RechercheScreenState extends State<RechercheScreen> {
   final _champ = TextEditingController();
+  final _voix = SpeechToText();
   Timer? _attente;
-  ZoneChoisie? _zone = _derniereZone;
   late Future<List<Medicament>> _resultats = api.medicaments('');
-  String? _envoiEnCours;
+  bool _ecoute = false;
 
   @override
   void dispose() {
     _attente?.cancel();
+    _voix.cancel();
     _champ.dispose();
     super.dispose();
   }
 
   void _rechercher(String texte) {
     _attente?.cancel();
-    _attente = Timer(const Duration(milliseconds: 300), () {
-      setState(() => _resultats = api.medicaments(texte));
+    _attente = Timer(const Duration(milliseconds: 250), () {
+      if (mounted) setState(() => _resultats = api.medicaments(texte));
     });
   }
 
-  void _changerZone(ZoneChoisie z) {
-    _derniereZone = z;
-    setState(() => _zone = z);
+  Future<void> _dicter() async {
+    if (_ecoute) {
+      await _voix.stop();
+      setState(() => _ecoute = false);
+      return;
+    }
+    var pret = false;
+    try {
+      pret = await _voix.initialize(
+        onStatus: (s) {
+          if ((s == 'done' || s == 'notListening') && mounted) {
+            setState(() => _ecoute = false);
+          }
+        },
+        onError: (_) {
+          if (mounted) setState(() => _ecoute = false);
+        },
+      );
+    } catch (_) {
+      pret = false;
+    }
+    if (!mounted) return;
+    if (!pret) {
+      afficherMessage(
+        context,
+        tr('Micro indisponible sur cet appareil : tapez le nom.'),
+        erreur: true,
+      );
+      return;
+    }
+    setState(() => _ecoute = true);
+    await _voix.listen(
+      onResult: (r) {
+        _champ.text = r.recognizedWords;
+        _rechercher(r.recognizedWords);
+      },
+      listenOptions: SpeechListenOptions(
+        localeId: enArabe ? 'ar_TN' : 'fr_FR',
+        partialResults: true,
+        listenFor: const Duration(seconds: 10),
+        pauseFor: const Duration(seconds: 3),
+      ),
+    );
   }
 
-  Future<void> _demander(Medicament m) async {
-    var zone = _zone;
-    // Sans zone, on la demande d'abord, puis on envoie directement.
-    if (zone == null) {
-      zone = await choisirZone(context);
-      if (zone == null || !mounted) return;
-      _changerZone(zone);
-    }
-    setState(() => _envoiEnCours = m.id);
-    try {
-      final demande = await api.creerDemande(m.id, zone.delegation.code);
-      if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => ResultatsScreen(demandeInitiale: demande),
-        ),
-      );
-    } catch (e) {
-      if (mounted) afficherMessage(context, e.toString(), erreur: true);
-    } finally {
-      if (mounted) setState(() => _envoiEnCours = null);
-    }
+  Future<void> _choisir(Medicament m) async {
+    final delegation = await delegationPourRecherche(context);
+    if (delegation == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ResultatsScreen(medicament: m, delegation: delegation),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
+    final profil = session.profilActif;
     return Scaffold(
       body: Center(
         child: ConstrainedBox(
@@ -80,25 +111,53 @@ class _RechercheScreenState extends State<RechercheScreen> {
               SliverToBoxAdapter(
                 child: EnTeteEncre(
                   children: [
-                    const TitreEnTete('Quel médicament\ncherchez-vous ?'),
-                    const SizedBox(height: 20),
-                    BoutonZone(zone: _zone, onChanged: _changerZone),
+                    TitreEnTete(tr('Quel médicament\ncherchez-vous ?')),
+                    const SizedBox(height: 18),
+                    BoutonZone(
+                      zone: ZoneChoisie.depuisProfil(profil),
+                      onChanged: (z) =>
+                          setState(() => enregistrerZone(profil, z)),
+                    ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _champ,
+                      autofocus: true,
                       onChanged: _rechercher,
                       textInputAction: TextInputAction.search,
                       style: const TextStyle(fontSize: 16),
-                      decoration: const InputDecoration(
-                        hintText: 'Metformine, insuline, Ventoline…',
-                        prefixIcon: Icon(Icons.search_rounded, color: encre),
+                      decoration: InputDecoration(
+                        hintText: tr(
+                          'Marque ou molécule : Glucophage, insuline…',
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.search_rounded,
+                          color: encre,
+                        ),
+                        suffixIcon: IconButton(
+                          tooltip: tr('Dire le nom'),
+                          onPressed: _dicter,
+                          icon: Icon(
+                            _ecoute
+                                ? Icons.stop_circle_rounded
+                                : Icons.mic_none_rounded,
+                            color: _ecoute ? briqueNon : vertCroix,
+                          ),
+                        ),
                       ),
                     ),
+                    if (_ecoute)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(
+                          tr('Je vous écoute… dites le nom du médicament.'),
+                          style: const TextStyle(color: vertNeon),
+                        ),
+                      ),
                   ],
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
                 sliver: SliverToBoxAdapter(child: _liste()),
               ),
             ],
@@ -121,100 +180,40 @@ class _RechercheScreenState extends State<RechercheScreen> {
         if (!snap.hasData) return const Chargement();
         final liste = snap.data!;
         if (liste.isEmpty) {
-          return const MessageEtat(
+          return MessageEtat(
             icone: Icons.search_off_rounded,
-            titre: 'Aucun médicament ne correspond',
-            texte: 'Tapez le début du nom, ou le nom de la molécule (DCI).',
+            titre: tr('Aucun médicament ne correspond'),
+            texte: tr('Essayez le nom de la boîte (marque) ou de la molécule.'),
           );
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-              child: Text(
-                _champ.text.isEmpty
-                    ? 'Médicaments suivis pendant le pilote'
-                    : '${liste.length} résultat${liste.length > 1 ? 's' : ''}',
-                style: const TextStyle(color: texteDoux, fontSize: 13.5),
+        return Panneau(
+          lignes: [
+            for (final m in liste)
+              ListTile(
+                contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                  14,
+                  6,
+                  12,
+                  6,
+                ),
+                leading: BoiteMedicament(m.forme),
+                title: Text(
+                  m.libelle,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  [
+                    m.forme,
+                    if (m.marques.isNotEmpty) m.marques.join(', '),
+                  ].join(' · '),
+                  style: const TextStyle(color: texteDoux, fontSize: 13),
+                ),
+                trailing: const Icon(Icons.arrow_forward_rounded, color: encre),
+                onTap: () => _choisir(m),
               ),
-            ),
-            Panneau(
-              lignes: [
-                for (final m in liste)
-                  _LigneMedicament(
-                    medicament: m,
-                    enCours: _envoiEnCours == m.id,
-                    actif: _envoiEnCours == null,
-                    onDemander: () => _demander(m),
-                  ),
-              ],
-            ),
           ],
         );
       },
-    );
-  }
-}
-
-class _LigneMedicament extends StatelessWidget {
-  const _LigneMedicament({
-    required this.medicament,
-    required this.enCours,
-    required this.actif,
-    required this.onDemander,
-  });
-
-  final Medicament medicament;
-  final bool enCours;
-  final bool actif;
-  final VoidCallback onDemander;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: actif ? onDemander : null,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-        child: Row(
-          children: [
-            BoiteMedicament(medicament.forme),
-            const SizedBox(width: 14),
-            Expanded(child: NomMedicament(medicament)),
-            const SizedBox(width: 8),
-            SizedBox(
-              height: 38,
-              child: enCours
-                  ? const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 28),
-                      child: Center(
-                        child: SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.5),
-                        ),
-                      ),
-                    )
-                  : FilledButton(
-                      onPressed: actif ? onDemander : null,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFE3F3EA),
-                        foregroundColor: vertCroix,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        textStyle: const TextStyle(
-                          fontFamily: policeRxCare,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
-                      child: const Text('Demander'),
-                    ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../i18n.dart';
+import '../session.dart';
 import '../theme.dart';
 import '../widgets/croix_led.dart';
-import 'patient/recherche_screen.dart';
-import 'pharmacien/choix_pharmacie_screen.dart';
+import 'patient/patient_accueil_screen.dart';
+import 'pharmacien/officine_screen.dart';
+import 'pharmacien/pharmacien_accueil_screen.dart';
 
 /// Accueil : la croix de pharmacie allumée, puis les deux parcours.
 class AccueilScreen extends StatelessWidget {
@@ -21,18 +24,31 @@ class AccueilScreen extends StatelessWidget {
             colors: [Color(0xFF0F4A3F), encreNuit],
           ),
         ),
-        child: LayoutBuilder(
-          builder: (context, contraintes) => SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: contraintes.maxHeight),
-              // L'enseigne se pose juste au-dessus de la feuille des parcours
-              child: const Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [_Enseigne(), _Choix()],
+        child: Stack(
+          children: [
+            LayoutBuilder(
+              builder: (context, contraintes) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: contraintes.maxHeight),
+                  // L'enseigne se pose juste au-dessus de la feuille des parcours
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [_Enseigne(), _Choix()],
+                  ),
+                ),
               ),
             ),
-          ),
+            const SafeArea(
+              child: Align(
+                alignment: AlignmentDirectional.topEnd,
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: _ChoixLangue(),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -51,7 +67,7 @@ class _Enseigne extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(28, 36, 28, 36),
+            padding: const EdgeInsets.fromLTRB(28, 80, 28, 36),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -70,8 +86,9 @@ class _Enseigne extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Le médicament qu\'il vous faut,\n'
-                  'dans la pharmacie qui l\'a.',
+                  tr(
+                    'Le médicament qu\'il vous faut,\ndans la pharmacie qui l\'a.',
+                  ),
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.78),
                     fontSize: 19,
@@ -112,12 +129,13 @@ class _Choix extends StatelessWidget {
                   _Parcours(
                     principal: true,
                     icone: Icons.search_rounded,
-                    titre: 'Je cherche un médicament',
-                    texte:
-                        'Les pharmacies de votre zone vous répondent en direct.',
+                    titre: tr('Je cherche un médicament'),
+                    texte: tr(
+                      'Pour moi ou un proche : voir qui l\'a en stock et le réserver.',
+                    ),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => const RechercheScreen(),
+                        builder: (_) => const PatientAccueilScreen(),
                       ),
                     ),
                   ),
@@ -125,19 +143,25 @@ class _Choix extends StatelessWidget {
                   _Parcours(
                     principal: false,
                     icone: Icons.storefront_rounded,
-                    titre: 'Je suis pharmacien',
-                    texte: 'Répondez aux demandes de votre zone en un geste.',
+                    titre: tr('Je suis pharmacien'),
+                    texte: tr(
+                      'Confirmez les réservations et remettez-les au comptoir.',
+                    ),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => const ChoixPharmacieScreen(),
+                        builder: (_) => session.pharmacienConnecte
+                            ? const OfficineScreen()
+                            : const PharmacienAccueilScreen(),
                       ),
                     ),
                   ),
                   const SizedBox(height: 18),
-                  const Text(
-                    'Pilote Grand Tunis, avec des pharmacies de démonstration',
+                  Text(
+                    tr(
+                      'Pilote Grand Tunis, avec des pharmacies de démonstration',
+                    ),
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: texteDoux, fontSize: 12.5),
+                    style: const TextStyle(color: texteDoux, fontSize: 12.5),
                   ),
                 ],
               ),
@@ -226,6 +250,53 @@ class _Parcours extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Choix de la langue, toujours visible sur l'accueil.
+class _ChoixLangue extends StatelessWidget {
+  const _ChoixLangue();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bouton(String code, String libelle) {
+      final choisie = session.langue == code;
+      return Semantics(
+        selected: choisie,
+        button: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => session.changerLangue(code),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: choisie ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              libelle,
+              style: TextStyle(
+                color: choisie ? encre : Colors.white.withValues(alpha: 0.8),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [bouton('fr', 'Français'), bouton('ar', 'العربية')],
       ),
     );
   }

@@ -3,35 +3,54 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../api.dart';
-import '../../config.dart';
 import '../../format.dart';
+import '../../i18n.dart';
 import '../../models.dart';
+import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/communs.dart';
+import '../../widgets/connexion.dart';
 import '../../widgets/croix_led.dart';
+import '../../widgets/plan_pharmacies.dart';
+import 'pharmacie_sheet.dart';
+import 'reserver_sheet.dart';
 
-/// Tableau en direct des pharmacies qui ont le médicament demandé.
+/// Où trouver le médicament : liste ou plan, niveaux de stock datés, élargissement, alerte.
 class ResultatsScreen extends StatefulWidget {
-  const ResultatsScreen({super.key, required this.demandeInitiale});
+  const ResultatsScreen({
+    super.key,
+    required this.medicament,
+    required this.delegation,
+    this.niveau = 1,
+    this.ordonnance,
+  });
 
-  final Demande demandeInitiale;
+  final Medicament medicament;
+  final String delegation;
+  final int niveau;
+  final Ordonnance? ordonnance;
 
   @override
   State<ResultatsScreen> createState() => _ResultatsScreenState();
 }
 
 class _ResultatsScreenState extends State<ResultatsScreen> {
-  late Demande _demande = widget.demandeInitiale;
+  late int _niveau = widget.niveau;
+  bool _gardeSeulement = false;
+  bool _plan = false;
+  Pharmacie? _selection;
+  Recherche? _recherche;
+  Object? _erreur;
   Timer? _minuterie;
-  bool _elargissement = false;
-  String? _erreur;
 
   @override
   void initState() {
     super.initState();
+    _charger();
+    // Le stock est relu toutes les 5 min côté officines : on rafraîchit l'écran régulièrement
     _minuterie = Timer.periodic(
-      intervalleRafraichissement,
-      (_) => _rafraichir(),
+      const Duration(seconds: 30),
+      (_) => _charger(silencieux: true),
     );
   }
 
@@ -41,93 +60,211 @@ class _ResultatsScreenState extends State<ResultatsScreen> {
     super.dispose();
   }
 
-  Future<void> _rafraichir() async {
+  Future<void> _charger({bool silencieux = false}) async {
+    if (!silencieux) setState(() => _erreur = null);
     try {
-      final d = await api.demande(_demande.id);
-      if (!mounted) return;
-      setState(() {
-        _demande = d;
-        _erreur = null;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() => _erreur = e.message);
-      if (e.statusCode == 404) _minuterie?.cancel();
+      final r = await api.rechercher(
+        widget.medicament.id,
+        widget.delegation,
+        niveau: _niveau,
+        garde: _gardeSeulement,
+      );
+      if (mounted) setState(() => _recherche = r);
+    } catch (e) {
+      if (mounted && !silencieux) setState(() => _erreur = e);
     }
   }
 
-  Future<void> _elargir() async {
-    setState(() => _elargissement = true);
+  void _elargir() {
+    setState(() {
+      _niveau++;
+      _recherche = null;
+      _selection = null;
+    });
+    _charger();
+  }
+
+  Future<void> _suivre() async {
+    if (!await assurerConnexionPatient(context) || !mounted) return;
     try {
-      final d = await api.elargir(_demande.id);
-      if (!mounted) return;
-      setState(() => _demande = d);
-      afficherMessage(context, 'Recherche élargie : ${d.zone}');
+      await api.suivre(
+        widget.medicament,
+        widget.delegation,
+        _niveau,
+        session.profilActif,
+      );
+      if (mounted) {
+        afficherMessage(
+          context,
+          trf(
+            'C\'est noté : vous serez prévenu dès que {m} revient dans la zone.',
+            {'m': widget.medicament.libelle},
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) afficherMessage(context, e.toString(), erreur: true);
-    } finally {
-      if (mounted) setState(() => _elargissement = false);
     }
   }
+
+  Future<void> _reserver(Pharmacie p) async {
+    final r = _recherche;
+    if (r == null) return;
+    await reserverDans(
+      context,
+      pharmacie: p,
+      medicament: widget.medicament,
+      ordonnance: widget.ordonnance,
+      delegation: widget.delegation,
+      niveau: _niveau,
+    );
+    _charger(silencieux: true);
+  }
+
+  void _details(Pharmacie p) => afficherPharmacie(
+    context,
+    p,
+    medicament: widget.medicament,
+    onReserver: p.reservable ? () => _reserver(p) : null,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final d = _demande;
-    final trouve = d.disponibilites.isNotEmpty;
+    final r = _recherche;
     return Scaffold(
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
           child: RefreshIndicator(
-            onRefresh: _rafraichir,
+            onRefresh: _charger,
             child: ListView(
               padding: const EdgeInsets.only(bottom: 120),
               children: [
                 EnTeteEncre(
-                  action: _EtatDirect(trouve: trouve),
+                  action: _PourQui(),
                   children: [
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: NomMedicament(
-                            d.medicament,
+                            widget.medicament,
                             blanc: true,
                             grand: true,
                           ),
                         ),
                         const SizedBox(width: 12),
                         CroixLed(
-                          taille: 56,
-                          animee: !trouve,
-                          allumee: trouve || d.pharmaciesContactees > 0,
+                          taille: 52,
+                          animee: r == null,
+                          allumee: r == null || r.enStock > 0,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 24),
-                    _EchelleZone(demande: d),
+                    if (widget.ordonnance?.quantitePour(widget.medicament.id)
+                        case final q?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Etiquette(
+                          trf('Ordonnance : {b}', {'b': boites(q)}),
+                          couleur: vertNeon,
+                          icone: Icons.receipt_long_rounded,
+                        ),
+                      ),
+                    const SizedBox(height: 20),
+                    if (r != null)
+                      _EchelleZone(zone: r.zone, enStock: r.enStock),
                   ],
                 ),
                 if (_erreur != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                    child: Text(
-                      _erreur!,
-                      style: const TextStyle(color: briqueNon),
-                    ),
+                  MessageErreur(_erreur!, reessayer: _charger)
+                else if (r == null)
+                  const Chargement()
+                else ...[
+                  _Filtres(
+                    plan: _plan,
+                    garde: _gardeSeulement,
+                    onPlan: (v) => setState(() => _plan = v),
+                    onGarde: (v) {
+                      setState(() => _gardeSeulement = v);
+                      _charger();
+                    },
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
-                  child: trouve
-                      ? _Trouvees(demande: d)
-                      : _EnAttente(demande: d),
-                ),
+                  if (r.enStock == 0)
+                    _RienEnStock(
+                      zone: r.zone,
+                      garde: _gardeSeulement,
+                      onElargir: r.zone.peutElargir ? _elargir : null,
+                      onSuivre: _suivre,
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: _plan
+                        ? Column(
+                            children: [
+                              PlanPharmacies(
+                                zone: r.zone,
+                                pharmacies: r.pharmacies,
+                                selection: _selection,
+                                onSelection: (p) =>
+                                    setState(() => _selection = p),
+                              ),
+                              const SizedBox(height: 12),
+                              if (_selection != null)
+                                Panneau(
+                                  lignes: [
+                                    LignePharmacie(
+                                      _selection!,
+                                      onTap: () => _details(_selection!),
+                                      onReserver: _selection!.reservable
+                                          ? () => _reserver(_selection!)
+                                          : null,
+                                    ),
+                                  ],
+                                )
+                              else
+                                Text(
+                                  tr(
+                                    'Touchez une croix pour voir l\'officine.',
+                                  ),
+                                  style: const TextStyle(color: texteDoux),
+                                ),
+                            ],
+                          )
+                        : r.pharmacies.isEmpty
+                        ? MessageEtat(
+                            icone: Icons.storefront_outlined,
+                            titre: tr('Aucune officine dans cette zone'),
+                          )
+                        : Panneau(
+                            lignes: [
+                              for (final p in r.pharmacies)
+                                LignePharmacie(
+                                  p,
+                                  onTap: () => _details(p),
+                                  onReserver: p.reservable
+                                      ? () => _reserver(p)
+                                      : null,
+                                ),
+                            ],
+                          ),
+                  ),
+                  if (r.enStock > 0)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: OutlinedButton.icon(
+                        onPressed: _suivre,
+                        icon: const Icon(Icons.notifications_active_outlined),
+                        label: Text(tr('Me prévenir s\'il revient plus près')),
+                      ),
+                    ),
+                ],
               ],
             ),
           ),
         ),
       ),
-      bottomNavigationBar: d.peutElargir
+      bottomNavigationBar: r != null && r.zone.peutElargir
           ? SafeArea(
               child: Center(
                 heightFactor: 1,
@@ -138,19 +275,13 @@ class _ResultatsScreenState extends State<ResultatsScreen> {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: bleuZone,
-                        minimumSize: const Size.fromHeight(56),
+                        minimumSize: const Size.fromHeight(54),
                       ),
-                      onPressed: _elargissement ? null : _elargir,
-                      icon: _elargissement
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.radar_rounded),
-                      label: Text('Élargir à ${d.zoneSuivante}'),
+                      onPressed: _elargir,
+                      icon: const Icon(Icons.radar_rounded),
+                      label: Text(
+                        trf('Élargir à : {z}', {'z': tr(r.zone.zoneSuivante!)}),
+                      ),
                     ),
                   ),
                 ),
@@ -161,55 +292,38 @@ class _ResultatsScreenState extends State<ResultatsScreen> {
   }
 }
 
-/// Indicateur « en direct » en haut à droite de l'en-tête.
-class _EtatDirect extends StatelessWidget {
-  const _EtatDirect({required this.trouve});
-
-  final bool trouve;
-
+class _PourQui extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: const BoxDecoration(
-              color: vertNeon,
-              shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: vertNeon, blurRadius: 8)],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            trouve ? 'Mis à jour en direct' : 'En attente des réponses',
-            style: const TextStyle(color: Colors.white, fontSize: 12.5),
-          ),
-        ],
+      child: Text(
+        trf('Pour : {p}', {'p': tr(session.profilActif.nom)}),
+        style: const TextStyle(color: Colors.white, fontSize: 13),
       ),
     );
   }
 }
 
-/// Les quatre niveaux de zone, avec le niveau actuel mis en avant.
+/// Les quatre niveaux de zone : délégation → gouvernorat → voisins → Tunisie.
 class _EchelleZone extends StatelessWidget {
-  const _EchelleZone({required this.demande});
+  const _EchelleZone({required this.zone, required this.enStock});
 
-  final Demande demande;
-
-  static const _etapes = ['Délégation', 'Gouvernorat', 'Voisins', 'Tunisie'];
+  final ZoneRecherche zone;
+  final int enStock;
 
   @override
   Widget build(BuildContext context) {
-    final niveau = demande.niveau;
-    final blancDoux = Colors.white.withValues(alpha: 0.72);
+    final etapes = [
+      tr('Délégation'),
+      tr('Gouvernorat'),
+      tr('Voisins'),
+      tr('Tunisie'),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -223,7 +337,7 @@ class _EchelleZone extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                demande.zone,
+                tr(zone.zone),
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
@@ -232,19 +346,22 @@ class _EchelleZone extends StatelessWidget {
               ),
             ),
             Text(
-              pluriel(
-                demande.pharmaciesContactees,
-                'pharmacie prévenue',
-                'pharmacies prévenues',
+              enStock == 0
+                  ? tr('Aucune en stock')
+                  : enStock == 1
+                  ? tr('1 officine l\'a')
+                  : trf('{n} officines l\'ont', {'n': enStock}),
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.75),
+                fontSize: 13,
               ),
-              style: TextStyle(color: blancDoux, fontSize: 13),
             ),
           ],
         ),
         const SizedBox(height: 12),
         Row(
           children: [
-            for (var i = 0; i < _etapes.length; i++) ...[
+            for (var i = 0; i < etapes.length; i++) ...[
               if (i > 0) const SizedBox(width: 6),
               Expanded(
                 child: Column(
@@ -252,10 +369,9 @@ class _EchelleZone extends StatelessWidget {
                   children: [
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 400),
-                      curve: Curves.easeOutCubic,
                       height: 6,
                       decoration: BoxDecoration(
-                        color: i < niveau
+                        color: i < zone.niveau
                             ? bleuZoneClair
                             : Colors.white.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(3),
@@ -263,13 +379,13 @@ class _EchelleZone extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      _etapes[i],
+                      etapes[i],
                       style: TextStyle(
-                        color: i == niveau - 1
+                        color: i == zone.niveau - 1
                             ? Colors.white
                             : Colors.white.withValues(alpha: 0.45),
                         fontSize: 12,
-                        fontWeight: i == niveau - 1
+                        fontWeight: i == zone.niveau - 1
                             ? FontWeight.w600
                             : FontWeight.w400,
                       ),
@@ -285,155 +401,236 @@ class _EchelleZone extends StatelessWidget {
   }
 }
 
-class _EnAttente extends StatelessWidget {
-  const _EnAttente({required this.demande});
+class _Filtres extends StatelessWidget {
+  const _Filtres({
+    required this.plan,
+    required this.garde,
+    required this.onPlan,
+    required this.onGarde,
+  });
 
-  final Demande demande;
+  final bool plan;
+  final bool garde;
+  final ValueChanged<bool> onPlan;
+  final ValueChanged<bool> onGarde;
 
   @override
   Widget build(BuildContext context) {
-    final aucunePharmacie = demande.pharmaciesContactees == 0;
-    final String titre;
-    final String texte;
-    if (aucunePharmacie) {
-      titre = 'Aucune pharmacie RX Care dans cette zone';
-      texte = 'Élargissez la recherche pour prévenir les pharmacies voisines.';
-    } else if (demande.reponsesTotal == 0) {
-      titre = 'Les pharmacies vérifient leur stock';
-      texte =
-          'Votre demande est arrivée chez ${pluriel(demande.pharmaciesContactees, 'pharmacie')}. '
-          'Gardez cette page ouverte : les réponses s\'affichent toutes seules.';
-    } else {
-      titre = 'Pas encore trouvé dans cette zone';
-      texte =
-          '${pluriel(demande.reponsesTotal, 'pharmacie a', 'pharmacies ont')} '
-          'répondu sans l\'avoir. Attendez les autres réponses ou élargissez la zone.';
-    }
-    return DecoratedBox(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Row(
+        children: [
+          SegmentedButton<bool>(
+            style: SegmentedButton.styleFrom(
+              selectedBackgroundColor: encre,
+              selectedForegroundColor: Colors.white,
+              backgroundColor: Colors.white,
+              side: const BorderSide(color: trait),
+              visualDensity: VisualDensity.compact,
+            ),
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(
+                value: false,
+                icon: const Icon(Icons.view_list_rounded, size: 18),
+                label: Text(tr('Liste')),
+              ),
+              ButtonSegment(
+                value: true,
+                icon: const Icon(Icons.map_outlined, size: 18),
+                label: Text(tr('Plan')),
+              ),
+            ],
+            selected: {plan},
+            onSelectionChanged: (s) => onPlan(s.first),
+          ),
+          const Spacer(),
+          FilterChip(
+            label: Text(tr('De garde')),
+            avatar: Icon(
+              Icons.nightlight_round,
+              size: 16,
+              color: garde ? Colors.white : encre,
+            ),
+            selected: garde,
+            onSelected: onGarde,
+            showCheckmark: false,
+            selectedColor: encre,
+            backgroundColor: Colors.white,
+            labelStyle: TextStyle(
+              color: garde ? Colors.white : encre,
+              fontWeight: FontWeight.w500,
+            ),
+            side: const BorderSide(color: trait),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RienEnStock extends StatelessWidget {
+  const _RienEnStock({
+    required this.zone,
+    required this.garde,
+    required this.onElargir,
+    required this.onSuivre,
+  });
+
+  final ZoneRecherche zone;
+  final bool garde;
+  final VoidCallback? onElargir;
+  final VoidCallback onSuivre;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: briqueNon.withValues(alpha: 0.25)),
       ),
-      child: MessageEtat(
-        icone: aucunePharmacie
-            ? Icons.location_off_outlined
-            : Icons.hourglass_top_rounded,
-        couleur: aucunePharmacie ? bleuZone : vertCroix,
-        titre: titre,
-        texte: texte,
-      ),
-    );
-  }
-}
-
-class _Trouvees extends StatelessWidget {
-  const _Trouvees({required this.demande});
-
-  final Demande demande;
-
-  @override
-  Widget build(BuildContext context) {
-    final n = demande.disponibilites.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-          child: Text(
-            n > 1
-                ? '$n pharmacies l\'ont, la plus proche en premier'
-                : 'Une pharmacie l\'a',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-          ),
-        ),
-        Panneau(
-          lignes: [
-            for (final dispo in demande.disponibilites) _LignePharmacie(dispo),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _LignePharmacie extends StatelessWidget {
-  const _LignePharmacie(this.dispo);
-
-  final Disponibilite dispo;
-
-  @override
-  Widget build(BuildContext context) {
-    final km = distance(dispo.distanceKm);
-    final (valeur, unite) = km.endsWith(' km')
-        ? (km.substring(0, km.length - 3), 'km')
-        : (km.substring(0, km.length - 2), 'm');
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 16, 16, 16),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: const Color(0xFFE3F3EA),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(Icons.local_pharmacy_rounded, color: vertCroix),
+          Text(
+            garde
+                ? tr('Aucune pharmacie de garde ne l\'a dans cette zone')
+                : tr('Personne ne l\'a en stock dans cette zone'),
+            style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  dispo.pharmacieNom,
-                  style: const TextStyle(
-                    fontSize: 16.5,
-                    fontWeight: FontWeight.w600,
+          const SizedBox(height: 4),
+          Text(
+            onElargir != null
+                ? tr(
+                    'Élargissez la recherche, ou suivez le médicament : vous serez prévenu dès son retour.',
+                  )
+                : tr(
+                    'Suivez le médicament : vous serez prévenu dès qu\'une officine le reçoit.',
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  dispo.adresse,
-                  style: const TextStyle(color: texteDoux, fontSize: 13.5),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    PastilleStatut(dispo.statut),
-                    Text(
-                      'Confirmé ${ilYa(dispo.confirmeLe)}',
-                      style: const TextStyle(color: texteDoux, fontSize: 12.5),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+            style: const TextStyle(color: texteDoux),
           ),
-          const SizedBox(width: 10),
-          Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(
-                  text: valeur,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                TextSpan(
-                  text: ' $unite',
-                  style: const TextStyle(color: texteDoux, fontSize: 13),
-                ),
-              ],
-            ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.icon(
+                onPressed: onSuivre,
+                icon: const Icon(Icons.notifications_active_outlined),
+                label: Text(tr('Suivre ce médicament')),
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Ligne d'officine : nom, distance, niveau de stock daté, horaires, bouton Réserver.
+class LignePharmacie extends StatelessWidget {
+  const LignePharmacie(this.p, {super.key, this.onTap, this.onReserver});
+
+  final Pharmacie p;
+  final VoidCallback? onTap;
+  final VoidCallback? onReserver;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 14, 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: couleurNiveau(p.niveauStock).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                Icons.local_pharmacy_rounded,
+                color: couleurNiveau(p.niveauStock),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    p.nom,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    '${p.adresse}${p.distanceKm != null ? ' · ${distance(p.distanceKm!)}' : ''}',
+                    style: const TextStyle(color: texteDoux, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (p.niveauStock != null) PastilleStatut(p.niveauStock!),
+                      if (p.deGarde)
+                        Etiquette(
+                          tr('De garde'),
+                          couleur: encre,
+                          icone: Icons.nightlight_round,
+                        )
+                      else if (!p.ouverte)
+                        Etiquette(
+                          tr('Fermée'),
+                          couleur: texteDoux,
+                          icone: Icons.lock_clock_outlined,
+                        ),
+                      if (p.enPause)
+                        Etiquette(
+                          tr('Réservations en pause'),
+                          couleur: ambrePartiel,
+                          icone: Icons.pause_circle_outline,
+                        ),
+                    ],
+                  ),
+                  if (p.stockMajLe != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        trf('Stock mis à jour {t}', {'t': ilYa(p.stockMajLe!)}),
+                        style: const TextStyle(color: texteDoux, fontSize: 12),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (onReserver != null) ...[
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: onReserver,
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Text(tr('Réserver')),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

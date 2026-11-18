@@ -1,12 +1,12 @@
 ﻿**********************
 Début de la transcription Windows PowerShell
-Heure de début : 20261110204447
+Heure de début : 20261111203110
 Nom d'utilisateur : DESKTOP-OG96VMD\ahmed
 Utilisateur runAs :  DESKTOP-OG96VMD\ahmed
 Nom de la configuration : 
 Ordinateur : DESKTOP-OG96VMD (Microsoft Windows NT 10.0.26200.0)
 Application hôte : powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\Dr.console\OneDrive - SUPCOM\Bureau\RX Care\installer_et_lancer.ps1
-ID de processus : 82896
+ID de processus : 29476
 PSVersion: 5.1.26100.9711
 PSEdition: Desktop
 PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.9711
@@ -34,31 +34,244 @@ Setting "enable-web" value to "true".
 
 You may need to restart any open editors for them to read new settings.
 Flutter 3.47.9 ΓÇó channel stable ΓÇó https://github.com/flutter/flutter.git
-Framework ΓÇó revision c197ca5199 (12 days ago) ΓÇó 2026-10-29 10:10:20 -0400
-Engine ΓÇó hash 9e025265bef30b838c0c1b68cad19decf97048f2 (revision 89c39edfdf) (13 days ago) ΓÇó 2026-10-27 19:51:20.000Z
+Framework ΓÇó revision c197ca5199 (13 days ago) ΓÇó 2026-10-29 10:10:20 -0400
+Engine ΓÇó hash 9e025265bef30b838c0c1b68cad19decf97048f2 (revision 89c39edfdf) (14 days ago) ΓÇó 2026-10-27 19:51:20.000Z
 Tools ΓÇó Dart 3.13.7 ΓÇó DevTools 2.60.0
 
 === 5/7 Copie du projet dans C:\dev\RX_Care (hors OneDrive) ===
 
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\.idea\
+	  *Fichier SUPPL.		     393	C:\dev\RX_Care\rx_care\.idea\modules.xml
+	  *Fichier SUPPL.		    1553	C:\dev\RX_Care\rx_care\.idea\workspace.xml
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\.idea\libraries\
+	  *Fichier SUPPL.		     970	C:\dev\RX_Care\rx_care\.idea\libraries\Dart_SDK.xml
+	  *Fichier SUPPL.		     614	C:\dev\RX_Care\rx_care\.idea\libraries\KotlinJavaRuntime.xml
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\.idea\runConfigurations\
+	  *Fichier SUPPL.		     276	C:\dev\RX_Care\rx_care\.idea\runConfigurations\main_dart.xml
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\
+	  *Fichier SUPPL.		     603	C:\dev\RX_Care\rx_care\ios\.gitignore
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Flutter\
+	  *Fichier SUPPL.		     744	C:\dev\RX_Care\rx_care\ios\Flutter\AppFrameworkInfo.plist
+	  *Fichier SUPPL.		      31	C:\dev\RX_Care\rx_care\ios\Flutter\Debug.xcconfig
+	  *Fichier SUPPL.		     637	C:\dev\RX_Care\rx_care\ios\Flutter\flutter_export_environment.sh
+	  *Fichier SUPPL.		     598	C:\dev\RX_Care\rx_care\ios\Flutter\Generated.xcconfig
+	  *Fichier SUPPL.		      31	C:\dev\RX_Care\rx_care\ios\Flutter\Release.xcconfig
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Flutter\ephemeral\
+	  *Fichier SUPPL.		       0	C:\dev\RX_Care\rx_care\ios\Flutter\ephemeral\.swift_pm.lock
+	  *Fichier SUPPL.		     108	C:\dev\RX_Care\rx_care\ios\Flutter\ephemeral\flutter_lldbinit
+	  *Fichier SUPPL.		    1276	C:\dev\RX_Care\rx_care\ios\Flutter\ephemeral\flutter_lldb_helper.py
+	  *Fichier SUPPL.		     448	C:\dev\RX_Care\rx_care\ios\Flutter\ephemeral\flutter_native_integration.env
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Flutter\ephemeral\Packages\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Flutter\ephemeral\Packages\.packages\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Flutter\ephemeral\Packages\FlutterGeneratedPluginSwiftPackage\
+	  *Fichier SUPPL.		     596	C:\dev\RX_Care\rx_care\ios\Flutter\ephemeral\Packages\FlutterGeneratedPluginSwiftPackage\Package.swift
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Flutter\ephemeral\Packages\FlutterGeneratedPluginSwiftPackage\Sources\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Flutter\ephemeral\Packages\FlutterGeneratedPluginSwiftPackage\Sources\FlutterGeneratedPluginSwiftPackage\
+	  *Fichier SUPPL.		      38	C:\dev\RX_Care\rx_care\ios\Flutter\ephemeral\Packages\FlutterGeneratedPluginSwiftPackage\Sources\FlutterGeneratedPluginSwiftPackage\FlutterGeneratedPluginSwiftPackage.swift
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Runner\
+	  *Fichier SUPPL.		     555	C:\dev\RX_Care\rx_care\ios\Runner\AppDelegate.swift
+	  *Fichier SUPPL.		     378	C:\dev\RX_Care\rx_care\ios\Runner\GeneratedPluginRegistrant.h
+	  *Fichier SUPPL.		    1493	C:\dev\RX_Care\rx_care\ios\Runner\GeneratedPluginRegistrant.m
+	  *Fichier SUPPL.		    2282	C:\dev\RX_Care\rx_care\ios\Runner\Info.plist
+	  *Fichier SUPPL.		      39	C:\dev\RX_Care\rx_care\ios\Runner\Runner-Bridging-Header.h
+	  *Fichier SUPPL.		      82	C:\dev\RX_Care\rx_care\ios\Runner\SceneDelegate.swift
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\
+	  *Fichier SUPPL.		    2641	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Contents.json
+	  *Fichier SUPPL.		   10932	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-1024x1024@1x.png
+	  *Fichier SUPPL.		     295	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-20x20@1x.png
+	  *Fichier SUPPL.		     406	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-20x20@2x.png
+	  *Fichier SUPPL.		     450	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-20x20@3x.png
+	  *Fichier SUPPL.		     282	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-29x29@1x.png
+	  *Fichier SUPPL.		     462	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-29x29@2x.png
+	  *Fichier SUPPL.		     704	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-29x29@3x.png
+	  *Fichier SUPPL.		     406	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-40x40@1x.png
+	  *Fichier SUPPL.		     586	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-40x40@2x.png
+	  *Fichier SUPPL.		     862	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-40x40@3x.png
+	  *Fichier SUPPL.		     862	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-60x60@2x.png
+	  *Fichier SUPPL.		    1674	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-60x60@3x.png
+	  *Fichier SUPPL.		     762	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-76x76@1x.png
+	  *Fichier SUPPL.		    1226	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-76x76@2x.png
+	  *Fichier SUPPL.		    1418	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-83.5x83.5@2x.png
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\LaunchImage.imageset\
+	  *Fichier SUPPL.		     414	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\LaunchImage.imageset\Contents.json
+	  *Fichier SUPPL.		      68	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\LaunchImage.imageset\LaunchImage.png
+	  *Fichier SUPPL.		      68	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\LaunchImage.imageset\LaunchImage@2x.png
+	  *Fichier SUPPL.		      68	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\LaunchImage.imageset\LaunchImage@3x.png
+	  *Fichier SUPPL.		     340	C:\dev\RX_Care\rx_care\ios\Runner\Assets.xcassets\LaunchImage.imageset\README.md
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Runner\Base.lproj\
+	  *Fichier SUPPL.		    2414	C:\dev\RX_Care\rx_care\ios\Runner\Base.lproj\LaunchScreen.storyboard
+	  *Fichier SUPPL.		    1631	C:\dev\RX_Care\rx_care\ios\Runner\Base.lproj\Main.storyboard
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Runner.xcodeproj\
+	  *Fichier SUPPL.		   26360	C:\dev\RX_Care\rx_care\ios\Runner.xcodeproj\project.pbxproj
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Runner.xcodeproj\project.xcworkspace\
+	  *Fichier SUPPL.		     142	C:\dev\RX_Care\rx_care\ios\Runner.xcodeproj\project.xcworkspace\contents.xcworkspacedata
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Runner.xcodeproj\project.xcworkspace\xcshareddata\
+	  *Fichier SUPPL.		     246	C:\dev\RX_Care\rx_care\ios\Runner.xcodeproj\project.xcworkspace\xcshareddata\IDEWorkspaceChecks.plist
+	  *Fichier SUPPL.		     234	C:\dev\RX_Care\rx_care\ios\Runner.xcodeproj\project.xcworkspace\xcshareddata\WorkspaceSettings.xcsettings
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Runner.xcodeproj\xcshareddata\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Runner.xcodeproj\xcshareddata\xcschemes\
+	  *Fichier SUPPL.		    4836	C:\dev\RX_Care\rx_care\ios\Runner.xcodeproj\xcshareddata\xcschemes\Runner.xcscheme
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Runner.xcworkspace\
+	  *Fichier SUPPL.		     159	C:\dev\RX_Care\rx_care\ios\Runner.xcworkspace\contents.xcworkspacedata
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\Runner.xcworkspace\xcshareddata\
+	  *Fichier SUPPL.		     246	C:\dev\RX_Care\rx_care\ios\Runner.xcworkspace\xcshareddata\IDEWorkspaceChecks.plist
+	  *Fichier SUPPL.		     234	C:\dev\RX_Care\rx_care\ios\Runner.xcworkspace\xcshareddata\WorkspaceSettings.xcsettings
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\ios\RunnerTests\
+	  *Fichier SUPPL.		     297	C:\dev\RX_Care\rx_care\ios\RunnerTests\RunnerTests.swift
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\web\
+	  *Fichier SUPPL.		     917	C:\dev\RX_Care\rx_care\web\favicon.png
+	  *Fichier SUPPL.		    1565	C:\dev\RX_Care\rx_care\web\index.html
+	  *Fichier SUPPL.		     945	C:\dev\RX_Care\rx_care\web\manifest.json
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\web\icons\
+	  *Fichier SUPPL.		    5292	C:\dev\RX_Care\rx_care\web\icons\Icon-192.png
+	  *Fichier SUPPL.		    8252	C:\dev\RX_Care\rx_care\web\icons\Icon-512.png
+	  *Fichier SUPPL.		    5594	C:\dev\RX_Care\rx_care\web\icons\Icon-maskable-192.png
+	  *Fichier SUPPL.		   20998	C:\dev\RX_Care\rx_care\web\icons\Icon-maskable-512.png
+	  *Fichier SUPPL.		   10319	C:\dev\RX_Care\rx_care\.flutter-plugins-dependencies
+	  *Fichier SUPPL.		     794	C:\dev\RX_Care\rx_care\.gitignore
+	  *Fichier SUPPL.		    1260	C:\dev\RX_Care\rx_care\.metadata
+	  *Fichier SUPPL.		     646	C:\dev\RX_Care\rx_care\README.md
+	  *Fichier SUPPL.		     859	C:\dev\RX_Care\rx_care\rx_care.iml
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\gradle\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\gradle\wrapper\
+	  *Fichier SUPPL.		   53636	C:\dev\RX_Care\rx_care\android\gradle\wrapper\gradle-wrapper.jar
+	  *Fichier SUPPL.		     207	C:\dev\RX_Care\rx_care\android\gradle\wrapper\gradle-wrapper.properties
+	  *Fichier SUPPL.		     267	C:\dev\RX_Care\rx_care\android\.gitignore
+	  *Fichier SUPPL.		     561	C:\dev\RX_Care\rx_care\android\build.gradle.kts
+	  *Fichier SUPPL.		     306	C:\dev\RX_Care\rx_care\android\gradle.properties
+	  *Fichier SUPPL.		    4971	C:\dev\RX_Care\rx_care\android\gradlew
+	  *Fichier SUPPL.		    2404	C:\dev\RX_Care\rx_care\android\gradlew.bat
+	  *Fichier SUPPL.		      28	C:\dev\RX_Care\rx_care\android\local.properties
+	  *Fichier SUPPL.		    1630	C:\dev\RX_Care\rx_care\android\rx_care_android.iml
+	  *Fichier SUPPL.		     796	C:\dev\RX_Care\rx_care\android\settings.gradle.kts
+	  *Fichier SUPPL.		    1809	C:\dev\RX_Care\rx_care\android\app\build.gradle.kts
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\debug\
+	  *Fichier SUPPL.		     385	C:\dev\RX_Care\rx_care\android\app\src\debug\AndroidManifest.xml
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\profile\
+	  *Fichier SUPPL.		     385	C:\dev\RX_Care\rx_care\android\app\src\profile\AndroidManifest.xml
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\java\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\java\io\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\java\io\flutter\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\java\io\flutter\plugins\
+	  *Fichier SUPPL.		    2371	C:\dev\RX_Care\rx_care\android\app\src\main\java\io\flutter\plugins\GeneratedPluginRegistrant.java
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\kotlin\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\kotlin\tn\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\kotlin\tn\supcom\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\kotlin\tn\supcom\rx_care\
+	  *Fichier SUPPL.		     124	C:\dev\RX_Care\rx_care\android\app\src\main\kotlin\tn\supcom\rx_care\MainActivity.kt
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\res\
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\res\drawable\
+	  *Fichier SUPPL.		     446	C:\dev\RX_Care\rx_care\android\app\src\main\res\drawable\launch_background.xml
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\res\drawable-v21\
+	  *Fichier SUPPL.		     450	C:\dev\RX_Care\rx_care\android\app\src\main\res\drawable-v21\launch_background.xml
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\res\mipmap-hdpi\
+	  *Fichier SUPPL.		     544	C:\dev\RX_Care\rx_care\android\app\src\main\res\mipmap-hdpi\ic_launcher.png
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\res\mipmap-mdpi\
+	  *Fichier SUPPL.		     442	C:\dev\RX_Care\rx_care\android\app\src\main\res\mipmap-mdpi\ic_launcher.png
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\res\mipmap-xhdpi\
+	  *Fichier SUPPL.		     721	C:\dev\RX_Care\rx_care\android\app\src\main\res\mipmap-xhdpi\ic_launcher.png
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\res\mipmap-xxhdpi\
+	  *Fichier SUPPL.		    1031	C:\dev\RX_Care\rx_care\android\app\src\main\res\mipmap-xxhdpi\ic_launcher.png
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\res\mipmap-xxxhdpi\
+	  *Fichier SUPPL.		    1443	C:\dev\RX_Care\rx_care\android\app\src\main\res\mipmap-xxxhdpi\ic_launcher.png
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\res\values\
+	  *Fichier SUPPL.		    1014	C:\dev\RX_Care\rx_care\android\app\src\main\res\values\styles.xml
+	*Rép. SUPPL.      -1	C:\dev\RX_Care\rx_care\android\app\src\main\res\values-night\
+	  *Fichier SUPPL.		    1013	C:\dev\RX_Care\rx_care\android\app\src\main\res\values-night\styles.xml
   OK  C:\dev\RX_Care
 
 === 6/7 API FastAPI (installation et tests) ===
-........                                                                 [100%]
+..............                                                           [100%]
 ============================== warnings summary ===============================
 .venv\Lib\site-packages\fastapi\testclient.py:1
   C:\dev\RX_Care\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-8 passed, 1 warning in 5.48s
+14 passed, 1 warning in 39.89s
   OK  API installee et testee
 
 === 7/7 Application Flutter (version web) puis demarrage ===
 Recreating project ....
+  .gitignore (created)
+  .idea\libraries\Dart_SDK.xml (created)
+  .idea\libraries\KotlinJavaRuntime.xml (created)
+  .idea\modules.xml (created)
+  .idea\runConfigurations\main_dart.xml (created)
+  .idea\workspace.xml (created)
+  android\app\build.gradle.kts (created)
+  android\app\src\main\kotlin\tn\supcom\rx_care\MainActivity.kt (created)
+  android\build.gradle.kts (created)
+  android\rx_care_android.iml (created)
+  android\.gitignore (created)
+  android\app\src\debug\AndroidManifest.xml (created)
+  android\app\src\main\res\drawable\launch_background.xml (created)
+  android\app\src\main\res\drawable-v21\launch_background.xml (created)
+  android\app\src\main\res\mipmap-hdpi\ic_launcher.png (created)
+  android\app\src\main\res\mipmap-mdpi\ic_launcher.png (created)
+  android\app\src\main\res\mipmap-xhdpi\ic_launcher.png (created)
+  android\app\src\main\res\mipmap-xxhdpi\ic_launcher.png (created)
+  android\app\src\main\res\mipmap-xxxhdpi\ic_launcher.png (created)
+  android\app\src\main\res\values\styles.xml (created)
+  android\app\src\main\res\values-night\styles.xml (created)
+  android\app\src\profile\AndroidManifest.xml (created)
+  android\gradle\wrapper\gradle-wrapper.properties (created)
+  android\gradle.properties (created)
+  android\settings.gradle.kts (created)
+  ios\.gitignore (created)
+  ios\Flutter\AppFrameworkInfo.plist (created)
+  ios\Flutter\Debug.xcconfig (created)
+  ios\Flutter\Release.xcconfig (created)
+  ios\Runner\AppDelegate.swift (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Contents.json (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-1024x1024@1x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-20x20@1x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-20x20@2x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-20x20@3x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-29x29@1x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-29x29@2x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-29x29@3x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-40x40@1x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-40x40@2x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-40x40@3x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-60x60@2x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-60x60@3x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-76x76@1x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-76x76@2x.png (created)
+  ios\Runner\Assets.xcassets\AppIcon.appiconset\Icon-App-83.5x83.5@2x.png (created)
+  ios\Runner\Assets.xcassets\LaunchImage.imageset\Contents.json (created)
+  ios\Runner\Assets.xcassets\LaunchImage.imageset\LaunchImage.png (created)
+  ios\Runner\Assets.xcassets\LaunchImage.imageset\LaunchImage@2x.png (created)
+  ios\Runner\Assets.xcassets\LaunchImage.imageset\LaunchImage@3x.png (created)
+  ios\Runner\Assets.xcassets\LaunchImage.imageset\README.md (created)
+  ios\Runner\Base.lproj\LaunchScreen.storyboard (created)
+  ios\Runner\Base.lproj\Main.storyboard (created)
+  ios\Runner\Info.plist (created)
+  ios\Runner\Runner-Bridging-Header.h (created)
+  ios\Runner\SceneDelegate.swift (created)
+  ios\Runner.xcodeproj\project.pbxproj (created)
+  ios\Runner.xcodeproj\project.xcworkspace\contents.xcworkspacedata (created)
+  ios\Runner.xcodeproj\project.xcworkspace\xcshareddata\IDEWorkspaceChecks.plist (created)
+  ios\Runner.xcodeproj\project.xcworkspace\xcshareddata\WorkspaceSettings.xcsettings (created)
+  ios\Runner.xcodeproj\xcshareddata\xcschemes\Runner.xcscheme (created)
+  ios\Runner.xcworkspace\contents.xcworkspacedata (created)
+  ios\Runner.xcworkspace\xcshareddata\IDEWorkspaceChecks.plist (created)
+  ios\Runner.xcworkspace\xcshareddata\WorkspaceSettings.xcsettings (created)
+  ios\RunnerTests\RunnerTests.swift (created)
+  rx_care.iml (created)
+  README.md (created)
+  web\favicon.png (created)
+  web\icons\Icon-192.png (created)
+  web\icons\Icon-512.png (created)
+  web\icons\Icon-maskable-192.png (created)
+  web\icons\Icon-maskable-512.png (created)
+  web\index.html (created)
+  web\manifest.json (created)
 Resolving dependencies...
 Downloading packages...
 Got dependencies.
-Wrote 3 files.
+Wrote 77 files.
 
 All done!
 You can find general documentation for Flutter at: https://docs.flutter.dev/
@@ -73,57 +286,30 @@ Your application code is in .\lib\main.dart.
 
 Resolving dependencies...
 Downloading packages...
+  cross_file 0.3.5+5 (0.4.0 available)
   cupertino_icons 1.0.9 (2.0.0 available)
   material_color_utilities 0.13.0 (0.13.1 available)
   meta 1.18.3 (1.19.0 available)
+  qr 3.0.3 (4.0.1 available)
+  shared_preferences_foundation 2.5.7 (2.6.2 available)
   test_api 0.7.12 (0.7.15 available)
   vector_math 2.4.0 (2.4.4 available)
 Got dependencies!
-5 packages have newer versions incompatible with dependency constraints.
-Try `flutter pub outdated` for more information.
-Resolving dependencies...
-Downloading packages...
-  cupertino_icons 1.0.9 (2.0.0 available)
-  material_color_utilities 0.13.0 (0.13.1 available)
-  meta 1.18.3 (1.19.0 available)
-  test_api 0.7.12 (0.7.15 available)
-  vector_math 2.4.0 (2.4.4 available)
-Got dependencies!
-5 packages have newer versions incompatible with dependency constraints.
+8 packages have newer versions incompatible with dependency constraints.
 Try `flutter pub outdated` for more information.
 Analyzing rx_care...
-No issues found! (ran in 25.0s)
-Resolving dependencies...
-Downloading packages...
-  cupertino_icons 1.0.9 (2.0.0 available)
-  material_color_utilities 0.13.0 (0.13.1 available)
-  meta 1.18.3 (1.19.0 available)
-  test_api 0.7.12 (0.7.15 available)
-  vector_math 2.4.0 (2.4.4 available)
-Got dependencies!
-5 packages have newer versions incompatible with dependency constraints.
-Try `flutter pub outdated` for more information.
+No issues found! (ran in 22.4s)
 00:00 +0: loading C:/dev/RX_Care/rx_care/test/widget_test.dart
-00:00 +0: L'accueil propose les deux parcours
-00:02 +1: Lecture d'une demande renvoy├⌐e par l'API
-00:02 +2: Formats fran├ºais
+00:00 +0: L'accueil propose les deux parcours et le choix de la langue
+00:02 +1: Lecture d'une r├⌐servation confirm├⌐e
+00:02 +2: Formats
 00:02 +3: All tests passed!
-Resolving dependencies...
-Downloading packages...
-  cupertino_icons 1.0.9 (2.0.0 available)
-  material_color_utilities 0.13.0 (0.13.1 available)
-  meta 1.18.3 (1.19.0 available)
-  test_api 0.7.12 (0.7.15 available)
-  vector_math 2.4.0 (2.4.4 available)
-Got dependencies!
-5 packages have newer versions incompatible with dependency constraints.
-Try `flutter pub outdated` for more information.
 Compiling lib\main.dart for the Web...
 Wasm dry run succeeded. Consider building and testing your application with the `--wasm` flag. See docs for more info: https://docs.flutter.dev/platform-integration/web/wasm
 Use --no-wasm-dry-run to disable these warnings.
 Font asset "CupertinoIcons.ttf" was tree-shaken, reducing it from 257628 to 1472 bytes (99.4% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
-Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 10756 bytes (99.3% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
-Compiling lib\main.dart for the Web...                             83,1s
+Font asset "MaterialIcons-Regular.otf" was tree-shaken, reducing it from 1645184 to 19388 bytes (98.8% reduction). Tree-shaking can be disabled by providing the --no-tree-shake-icons flag when building your app.
+Compiling lib\main.dart for the Web...                            111,6s
 ΓêÜ Built build\web
 PS>Erreur de terminaison (Invoke-WebRequest) : « Le délai de l’opération a expiré. »
   OK  API en ligne : http://localhost:8000/docs
@@ -134,5 +320,5 @@ TERMINE : RX Care tourne.
   API         : http://localhost:8000/docs
 **********************
 Fin de la transcription Windows PowerShell
-Heure de fin : 20261110204827
+Heure de fin : 20261111203518
 **********************

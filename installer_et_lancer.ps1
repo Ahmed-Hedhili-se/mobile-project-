@@ -138,7 +138,8 @@ Lancer 'flutter' @('--version') 'flutter --version'
 # ------------------------------------------------------------------ 5. Copie locale du projet
 Etape "5/7 Copie du projet dans $Copie (hors OneDrive)"
 New-Item -ItemType Directory -Force $Copie | Out-Null
-robocopy $Projet $Copie /E /XD .venv build .dart_tool __pycache__ /XF installation_log.txt /NFL /NDL /NJH /NJS /NP | Out-Host
+# /MIR : la copie suit exactement le dossier OneDrive (les fichiers supprimés disparaissent aussi)
+robocopy $Projet $Copie /MIR /XD .venv build .dart_tool __pycache__ .pytest_cache /XF installation_log.txt pubspec.lock /NFL /NDL /NJH /NJS /NP | Out-Host
 if ($LASTEXITCODE -ge 8) { Echec 'copie du projet' }
 Ok $Copie
 

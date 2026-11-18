@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
+import '../session.dart';
 import '../theme.dart';
 import 'communs.dart';
 
@@ -13,17 +15,26 @@ class ZoneChoisie {
   final Delegation delegation;
 
   String get libelle => '${delegation.nom}, ${gouvernorat.nom}';
+
+  /// Zone enregistrée dans un profil (sans recharger la liste des zones).
+  static ZoneChoisie? depuisProfil(Profil p) => p.aUneZone
+      ? ZoneChoisie(
+          Gouvernorat(p.gouvernorat!, p.gouvernoratNom!, const []),
+          Delegation(p.delegation!, p.delegationNom!),
+        )
+      : null;
 }
 
 /// Ouvre la feuille « Où êtes-vous ? » et renvoie la délégation choisie.
 Future<ZoneChoisie?> choisirZone(
   BuildContext context, {
   ZoneChoisie? actuelle,
+  String? titre,
 }) {
   return showModalBottomSheet<ZoneChoisie>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _FeuilleZone(actuelle: actuelle),
+    builder: (_) => _FeuilleZone(actuelle: actuelle, titre: titre),
   );
 }
 
@@ -48,7 +59,7 @@ class BoutonZone extends StatelessWidget {
           if (choix != null) onChanged(choix);
         },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 14, 10),
           child: Row(
             children: [
               Container(
@@ -67,7 +78,7 @@ class BoutonZone extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  z == null ? 'Choisir ma délégation' : z.libelle,
+                  z == null ? tr('Choisir ma délégation') : z.libelle,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Colors.white,
@@ -77,7 +88,7 @@ class BoutonZone extends StatelessWidget {
                 ),
               ),
               Text(
-                z == null ? 'Choisir' : 'Changer',
+                z == null ? tr('Choisir') : tr('Changer'),
                 style: const TextStyle(
                   color: bleuZoneClair,
                   fontWeight: FontWeight.w600,
@@ -93,9 +104,10 @@ class BoutonZone extends StatelessWidget {
 }
 
 class _FeuilleZone extends StatefulWidget {
-  const _FeuilleZone({this.actuelle});
+  const _FeuilleZone({this.actuelle, this.titre});
 
   final ZoneChoisie? actuelle;
+  final String? titre;
 
   @override
   State<_FeuilleZone> createState() => _FeuilleZoneState();
@@ -126,17 +138,19 @@ class _FeuilleZoneState extends State<_FeuilleZone> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Où êtes-vous ?',
+                Text(
+                  widget.titre ?? tr('Où êtes-vous ?'),
                   style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Les pharmacies de votre délégation sont prévenues en premier.',
+                Text(
+                  tr(
+                    'Les pharmacies de votre délégation sont cherchées en premier.',
+                  ),
                   style: TextStyle(color: texteDoux),
                 ),
                 const SizedBox(height: 20),
-                const _Legende('Gouvernorat'),
+                _Legende(tr('Gouvernorat')),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -150,15 +164,15 @@ class _FeuilleZoneState extends State<_FeuilleZone> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                const _Legende('Délégation'),
+                _Legende(tr('Délégation')),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
                   child: g == null
-                      ? const Padding(
-                          key: ValueKey('vide'),
-                          padding: EdgeInsets.symmetric(vertical: 8),
+                      ? Padding(
+                          key: const ValueKey('vide'),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
                           child: Text(
-                            'Choisissez d\'abord un gouvernorat.',
+                            tr('Choisissez d\'abord un gouvernorat.'),
                             style: TextStyle(color: texteDoux),
                           ),
                         )

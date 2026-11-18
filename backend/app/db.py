@@ -1,21 +1,29 @@
 """Connexion MongoDB, index et chargement des données de démonstration."""
 import os
-from datetime import datetime, timezone
 
 from pymongo import ASCENDING, DESCENDING, GEOSPHERE, MongoClient
 from pymongo.database import Database
 
-from .seed_data import documents_medicaments, documents_pharmacies
+from .horloge import maintenant
+from .seed_data import (
+    documents_medicaments,
+    documents_ordre,
+    documents_pharmaciens,
+    documents_pharmacies,
+)
 
 MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27017")
 MONGO_DB = os.getenv("MONGO_DB", "rxcare")
 
-# Durée de vie d'une demande et d'une disponibilité non reconfirmée
-DUREE_VALIDITE_HEURES = 48
+COLLECTIONS = [
+    "medicaments", "pharmacies", "ordre", "pharmaciens", "stocks", "simu_mouvements",
+    "utilisateurs", "codes", "sessions", "ordonnances", "reservations", "alertes",
+    "notifications", "meta",
+    # anciennes collections du premier MVP
+    "demandes", "disponibilites",
+]
 
-
-def maintenant() -> datetime:
-    return datetime.now(timezone.utc)
+__all__ = ["connecter", "initialiser", "charger_donnees_demo", "maintenant"]
 
 
 def connecter() -> Database:
@@ -28,23 +36,40 @@ def creer_index(db: Database) -> None:
     db.pharmacies.create_index([("location", GEOSPHERE)])
     db.pharmacies.create_index([("delegation", ASCENDING)])
     db.pharmacies.create_index([("gouvernorat", ASCENDING)])
+    db.pharmaciens.create_index([("telephone", ASCENDING)], unique=True)
+    db.pharmaciens.create_index([("numero_ordre", ASCENDING)], unique=True)
+    db.stocks.create_index([("pharmacie_id", ASCENDING), ("medicament_id", ASCENDING)], unique=True)
+    db.stocks.create_index([("medicament_id", ASCENDING)])
+    db.utilisateurs.create_index([("telephone", ASCENDING)], unique=True)
     # TTL : MongoDB supprime le document dès que `expire_le` est dépassé (vérification toutes les 60 s)
-    db.demandes.create_index([("expire_le", ASCENDING)], expireAfterSeconds=0)
-    db.demandes.create_index([("medicament_id", ASCENDING), ("maj_le", DESCENDING)])
-    db.disponibilites.create_index([("expire_le", ASCENDING)], expireAfterSeconds=0)
-    db.disponibilites.create_index([("location", GEOSPHERE)])
-    db.disponibilites.create_index([("pharmacie_id", ASCENDING), ("medicament_id", ASCENDING)], unique=True)
+    db.codes.create_index([("expire_le", ASCENDING)], expireAfterSeconds=0)
+    db.sessions.create_index([("expire_le", ASCENDING)], expireAfterSeconds=0)
+    db.ordonnances.create_index([("expire_le", ASCENDING)], expireAfterSeconds=0)
+    db.notifications.create_index([("expire_le", ASCENDING)], expireAfterSeconds=0)
+    db.notifications.create_index([("utilisateur_id", ASCENDING), ("cree_le", DESCENDING)])
+    db.reservations.create_index([("code", ASCENDING)], unique=True)
+    db.reservations.create_index([("utilisateur_id", ASCENDING), ("cree_le", DESCENDING)])
+    db.reservations.create_index([("pharmacie_id", ASCENDING), ("statut", ASCENDING)])
+    db.reservations.create_index([("statut", ASCENDING)])
+    db.alertes.create_index([("utilisateur_id", ASCENDING), ("active", ASCENDING)])
 
 
 def charger_donnees_demo(db: Database, reinitialiser: bool = False) -> None:
-    """Charge le catalogue et les pharmacies de démonstration si la base est vide."""
+    """Charge le catalogue, les officines, la liste de l'Ordre et les comptes de démonstration."""
     if reinitialiser:
-        for nom in ("medicaments", "pharmacies", "demandes", "disponibilites"):
+        for nom in COLLECTIONS:
+            db[nom].drop()
+    # Ancien modèle (premier MVP) : on repart sur des données propres si elles sont présentes
+    if db.pharmacies.find_one({"logiciel": {"$exists": False}}):
+        for nom in COLLECTIONS:
             db[nom].drop()
     if db.medicaments.count_documents({}) == 0:
         db.medicaments.insert_many(documents_medicaments())
     if db.pharmacies.count_documents({}) == 0:
-        db.pharmacies.insert_many(documents_pharmacies())
+        pharmacies = documents_pharmacies()
+        db.pharmacies.insert_many(pharmacies)
+        db.ordre.insert_many(documents_ordre(pharmacies))
+        db.pharmaciens.insert_many(documents_pharmaciens(pharmacies))
 
 
 def initialiser(db: Database) -> None:
