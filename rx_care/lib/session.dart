@@ -61,6 +61,19 @@ class Session extends ChangeNotifier {
   bool langueChoisie = false;
   String? jetonPatient;
   String? telephonePatient;
+  String? prenomPatient;
+
+  /// Identifiant secret et aléatoire de ce téléphone : il permet de suivre un médicament
+  /// sans compte (il tiendra lieu de jeton FCM quand les notifications push seront branchées).
+  String jetonAppareil = _nouveauJeton();
+
+  static String _nouveauJeton() {
+    final alea = Random.secure();
+    return base64UrlEncode(
+      List<int>.generate(32, (_) => alea.nextInt(256)),
+    ).replaceAll('=', '');
+  }
+
   String? jetonPharmacien;
   List<Profil> profils = [];
   String? profilActifId;
@@ -85,6 +98,13 @@ class Session extends ChangeNotifier {
       langueChoisie = p.getBool('langue_choisie') ?? false;
       jetonPatient = p.getString('jeton_patient');
       telephonePatient = p.getString('telephone_patient');
+      prenomPatient = p.getString('prenom_patient');
+      final appareil = p.getString('jeton_appareil');
+      if (appareil != null) {
+        jetonAppareil = appareil;
+      } else {
+        await p.setString('jeton_appareil', jetonAppareil);
+      }
       jetonPharmacien = p.getString('jeton_pharmacien');
       profilActifId = p.getString('profil_actif');
       final brut = p.getString('profils');
@@ -120,6 +140,7 @@ class Session extends ChangeNotifier {
         valeur == null ? p.remove(cle) : p.setString(cle, valeur);
     await ecrire('jeton_patient', jetonPatient);
     await ecrire('telephone_patient', telephonePatient);
+    await ecrire('prenom_patient', prenomPatient);
     await ecrire('jeton_pharmacien', jetonPharmacien);
   }
 
@@ -130,8 +151,9 @@ class Session extends ChangeNotifier {
     _enregistrer();
   }
 
-  void connecterPatient(String jeton, String telephone) {
+  void connecterPatient(String jeton, String telephone, String prenom) {
     jetonPatient = jeton;
+    prenomPatient = prenom;
     telephonePatient = telephone;
     notifyListeners();
     _enregistrer();
@@ -140,6 +162,7 @@ class Session extends ChangeNotifier {
   void deconnecterPatient() {
     jetonPatient = null;
     telephonePatient = null;
+    prenomPatient = null;
     notifyListeners();
     _enregistrer();
   }

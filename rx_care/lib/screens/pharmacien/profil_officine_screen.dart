@@ -56,18 +56,16 @@ class _ProfilOfficineScreenState extends State<ProfilOfficineScreen> {
   }
 }
 
-/// Bloc commun à l'inscription et au profil.
+/// Réglages de l'officine : logiciel, horaires, gardes.
 class ReglagesOfficine extends StatefulWidget {
   const ReglagesOfficine({
     super.key,
     required this.officine,
     required this.onChange,
-    this.inscription = false,
   });
 
   final Officine officine;
   final ValueChanged<Officine> onChange;
-  final bool inscription;
 
   @override
   State<ReglagesOfficine> createState() => _ReglagesOfficineState();
@@ -192,14 +190,13 @@ class _ReglagesOfficineState extends State<ReglagesOfficine> {
                       ].join(' '),
                       style: const TextStyle(color: texteDoux),
                     ),
-                    if (!widget.inscription)
-                      TextButton.icon(
-                        onPressed: _enCours
-                            ? null
-                            : () => _faire(api.synchroniser, tr('Stock relu')),
-                        icon: const Icon(Icons.sync_rounded),
-                        label: Text(tr('Synchroniser maintenant')),
-                      ),
+                    TextButton.icon(
+                      onPressed: _enCours
+                          ? null
+                          : () => _faire(api.synchroniser, tr('Stock relu')),
+                      icon: const Icon(Icons.sync_rounded),
+                      label: Text(tr('Synchroniser maintenant')),
+                    ),
                   ],
                 )
               : Column(

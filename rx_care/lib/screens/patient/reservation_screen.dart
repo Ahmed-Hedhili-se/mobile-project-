@@ -16,7 +16,7 @@ import '../../widgets/croix_led.dart';
 import 'pharmacie_sheet.dart';
 import 'reserver_sheet.dart';
 
-/// Suivi d'une réservation : attente (15 min) → QR + 2 h pour retirer → récupérée.
+/// Suivi d'une réservation : attente (15 min) → QR + 2 h pour retirer → retirée.
 class ReservationScreen extends StatefulWidget {
   const ReservationScreen({
     super.key,
@@ -177,7 +177,7 @@ class _ReservationScreenState extends State<ReservationScreen> {
                         children: switch (r.statut) {
                           'en_attente' => _enAttente(r),
                           'confirmee' => _confirmee(r),
-                          'cloturee' => _cloturee(r),
+                          'retiree' => _retiree(r),
                           _ => _terminee(r),
                         },
                       ),
@@ -313,28 +313,21 @@ class _ReservationScreenState extends State<ReservationScreen> {
       ],
     ),
     const SizedBox(height: 10),
-    FilledButton.icon(
-      onPressed: _action
-          ? null
-          : () => _agir(() => api.recupere(r.id), tr('Bonne guérison !')),
-      icon: const Icon(Icons.check_rounded),
-      label: Text(tr('J\'ai récupéré')),
-    ),
     TextButton.icon(
       onPressed: _action
           ? null
           : () => _agir(() => api.annuler(r.id), tr('Réservation annulée')),
       style: TextButton.styleFrom(foregroundColor: briqueNon),
       icon: const Icon(Icons.close_rounded),
-      label: Text(tr('Annuler')),
+      label: Text(tr('Annuler la réservation')),
     ),
   ];
 
-  List<Widget> _cloturee(Reservation r) => [
+  List<Widget> _retiree(Reservation r) => [
     _Carte(
       child: MessageEtat(
         icone: Icons.check_circle_outline_rounded,
-        titre: tr('Médicament récupéré'),
+        titre: tr('Médicament retiré'),
         texte: trf('{m} ×{q}, {p}. La réservation est terminée.', {
           'm': r.medicament.libelle,
           'q': r.quantite,
@@ -347,11 +340,15 @@ class _ReservationScreenState extends State<ReservationScreen> {
   List<Widget> _terminee(Reservation r) => [
     _Carte(
       child: MessageEtat(
-        icone: r.statut == 'annulee'
+        icone: r.statut == 'annulee' && !r.sansReponse
             ? Icons.cancel_outlined
             : Icons.error_outline_rounded,
-        couleur: r.statut == 'annulee' ? texteDoux : briqueNon,
-        titre: statutTexte(r.statut),
+        couleur: r.statut == 'annulee' && !r.sansReponse
+            ? texteDoux
+            : briqueNon,
+        titre: r.sansReponse
+            ? tr('Sans réponse, pharmacie suivante proposée')
+            : statutTexte(r.statut),
         texte: r.motif == null ? null : tr(r.motif!),
       ),
     ),
@@ -420,7 +417,7 @@ class _EnTete extends StatelessWidget {
     final couleur = switch (r.statut) {
       'confirmee' => vertNeon,
       'en_attente' => const Color(0xFFFFC56B),
-      'cloturee' => Colors.white,
+      'retiree' => Colors.white,
       _ => const Color(0xFFFF9C8F),
     };
     return EnTeteEncre(

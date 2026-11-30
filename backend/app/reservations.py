@@ -1,14 +1,15 @@
-"""Ordonnances confirmées et réservations.
+"""Ordonnances confirmées et réservations (classes « Ordonnance » et « Reservation »).
 
-Cycle de vie : en_attente → confirmee (QR + 2 h) → cloturee
-               en_attente → refusee | expiree (15 min sans réponse) | annulee
-               confirmee  → expiree (2 h) | annulee
+Cycle de vie (DS4, DS5, DS8) :
+  EN_ATTENTE → CONFIRMEE (code QR, 2 h) → RETIREE (QR scanné)
+  EN_ATTENTE → REFUSEE | ANNULEE (par le patient, ou 15 min sans réponse)
+  CONFIRMEE  → ANNULEE (par le patient) | EXPIREE (2 h)
 
 Règles anti-erreur et anti-accaparement :
 - quantité réservable ≤ quantité de l'ordonnance scannée (1 boîte sans ordonnance) ;
 - une seule réservation active par médicament et par patient (profil) ;
 - 15 min pour confirmer, 2 h pour récupérer, puis libération automatique ;
-- jamais plus que le stock affiché (stock lu − réservations actives).
+- jamais plus que le stock affiché.
 """
 import secrets
 from datetime import timedelta
@@ -18,12 +19,13 @@ from fastapi import HTTPException
 from pymongo.database import Database
 
 from . import horloge, logiciel_officine
-from .alertes import notifier
+from .alertes import notifier, notifier_officine
 from .stock import (
     STATUTS_ACTIFS,
     est_ouverte,
     medicament_public,
     pharmacie_publique,
+    recalculer,
     stock_affiche,
     synchroniser,
     synchroniser_pharmacie,
@@ -47,7 +49,7 @@ MOTIFS_REFUS = {
 # ------------------------------------------------------------------ ordonnances
 
 
-def enregistrer_ordonnance(db: Database, lignes: list[dict]) -> dict:
+def enregistrer_ordonnance(db: Database, lignes: list[dict], utilisateur: dict | None = None) -> dict:
     """Ordonnance confirmée ligne par ligne par le patient. Seule la liste des médicaments est gardée."""
     propres: dict[str, int] = {}
     for ligne in lignes:
@@ -59,8 +61,9 @@ def enregistrer_ordonnance(db: Database, lignes: list[dict]) -> dict:
         raise HTTPException(422, "L'ordonnance ne contient aucun médicament")
     now = horloge.maintenant()
     doc = {
-        "lignes": [{"medicament_id": k, "quantite": v} for k, v in propres.items()],
-        "cree_le": now,
+        "lignes": [{"medicament_id": k, "quantite": v, "confirmee": True} for k, v in propres.items()],
+        "patient_id": utilisateur["_id"] if utilisateur else None,
+        "cree_le": now,  # date du scan
         "expire_le": now + DUREE_ORDONNANCE,
     }
     doc["_id"] = db.ordonnances.insert_one(doc).inserted_id
@@ -85,35 +88,86 @@ def trouver_ordonnance(db: Database, ordonnance_id: str) -> dict:
 # ------------------------------------------------------------------ cycle de vie
 
 
+def _changer_etat(db: Database, r: dict, depuis: list[str], champs: dict) -> bool:
+    """Transition atomique : False si la réservation a changé d'état entre-temps."""
+    resultat = db.reservations.update_one({"_id": r["_id"], "statut": {"$in": depuis}}, {"$set": champs})
+    if not resultat.modified_count:
+        return False
+    r.update(champs)
+    recalculer(db, r["pharmacie_id"], r["medicament_id"])
+    return True
+
+
+def _relire_officine(db: Database, pharmacie_id: str) -> None:
+    try:
+        synchroniser_pharmacie(db, db.pharmacies.find_one({"_id": pharmacie_id}))
+    except logiciel_officine.ErreurLogiciel:
+        pass  # DS7 : API injoignable, on garde le dernier stock
+
+
+def _remettre_en_stock(db: Database, r: dict) -> None:
+    """Réservation confirmée abandonnée : le pharmacien doit remettre les boîtes en rayon."""
+    # Démo : on imite le pharmacien qui les ressaisit dans son logiciel
+    logiciel_officine.enregistrer_remise_en_stock(db, r["pharmacie_id"], r["medicament_id"], r["quantite"])
+    _relire_officine(db, r["pharmacie_id"])
+    notifier_officine(
+        db,
+        r["pharmacie_id"],
+        "remettre_en_stock",
+        "Remettez les boîtes en stock",
+        f"{_nom_medicament(db, r)} ×{r['quantite']} : la réservation ne sera pas retirée.",
+        reservation_id=str(r["_id"]),
+    )
+
+
 def mettre_a_jour_statuts(db: Database) -> None:
-    """Expire les réservations dont le délai est dépassé et prévient le patient."""
+    """DS8 : applique les délais de 15 min et 2 h aux réservations dépassées."""
     now = horloge.maintenant()
-    for r in list(db.reservations.find({"statut": "en_attente", "limite_confirmation": {"$lt": now}})):
-        db.reservations.update_one(
-            {"_id": r["_id"], "statut": "en_attente"},
-            {"$set": {"statut": "expiree", "motif": "Sans réponse de la pharmacie en 15 min", "termine_le": now}},
-        )
-        _notifier_patient(db, r, "sans_reponse")
-    for r in list(db.reservations.find({"statut": "confirmee", "limite_retrait": {"$lt": now}})):
-        db.reservations.update_one(
-            {"_id": r["_id"], "statut": "confirmee"},
-            {"$set": {"statut": "expiree", "motif": "Non récupérée dans les 2 h", "termine_le": now}},
-        )
-        _notifier_patient(db, r, "expiree")
+    depassees = db.reservations.find({"statut": {"$in": STATUTS_ACTIFS}, "expire_le": {"$lt": now}})
+    for r in list(depassees):
+        if r["statut"] == "en_attente":
+            if _changer_etat(
+                db,
+                r,
+                ["en_attente"],
+                {
+                    "statut": "annulee",
+                    "sans_reponse": True,
+                    "motif": "Sans réponse de la pharmacie en 15 min",
+                    "termine_le": now,
+                },
+            ):
+                _notifier_patient(db, r, "sans_reponse")
+        elif _changer_etat(
+            db, r, ["confirmee"], {"statut": "expiree", "motif": "Non récupérée dans les 2 h", "termine_le": now}
+        ):
+            _notifier_patient(db, r, "expiree")
+            _remettre_en_stock(db, r)
+
+
+def _nom_medicament(db: Database, r: dict) -> str:
+    m = db.medicaments.find_one({"_id": r["medicament_id"]})
+    return f"{m['nom']} {m['dosage']}"
 
 
 def _notifier_patient(db: Database, r: dict, evenement: str) -> None:
-    m = db.medicaments.find_one({"_id": r["medicament_id"]})
     p = db.pharmacies.find_one({"_id": r["pharmacie_id"]})
-    nom = f"{m['nom']} {m['dosage']}"
+    nom = _nom_medicament(db, r)
     textes = {
         "confirmee": ("Réservation confirmée", f"{p['nom']} a mis {nom} de côté. Retrait dans les 2 h avec votre QR code."),
-        "refusee": ("Réservation refusée", f"{p['nom']} ne peut pas servir {nom} : {r.get('motif', '')}. Essayez la pharmacie suivante."),
-        "sans_reponse": ("Pas de réponse en 15 min", f"{p['nom']} n'a pas confirmé {nom}. Essayez la pharmacie suivante."),
+        "refusee": ("Demande refusée", f"{p['nom']} ne peut pas servir {nom} : {r.get('motif', '')}. Essayez la pharmacie suivante."),
+        "sans_reponse": ("Sans réponse, pharmacie suivante proposée", f"{p['nom']} n'a pas confirmé {nom}."),
         "expiree": ("Réservation expirée", f"Les 2 h pour retirer {nom} chez {p['nom']} sont passées."),
     }
     titre, texte = textes[evenement]
-    notifier(db, r["utilisateur_id"], f"reservation_{evenement}", titre, texte, reservation_id=str(r["_id"]))
+    notifier(
+        db,
+        f"reservation_{evenement}",
+        titre,
+        texte,
+        utilisateur_id=r["utilisateur_id"],
+        reservation_id=str(r["_id"]),
+    )
 
 
 def _nouveau_code(db: Database) -> str:
@@ -123,17 +177,22 @@ def _nouveau_code(db: Database) -> str:
             return code
 
 
+def _indisponible(motif: str) -> HTTPException:
+    """DS4, étapes 6-7 : refus immédiat, l'application propose d'autres officines."""
+    return HTTPException(409, {"indisponible": True, "message": motif})
+
+
 def reserver(db: Database, utilisateur: dict, donnees: dict) -> dict:
     mettre_a_jour_statuts(db)
     synchroniser(db)
-    p = db.pharmacies.find_one({"_id": donnees["pharmacie_id"]})
+    p = db.pharmacies.find_one({"_id": donnees["pharmacie_id"], "etat": "active"})
     m = db.medicaments.find_one({"_id": donnees["medicament_id"]})
     if p is None or m is None:
         raise HTTPException(404, "Pharmacie ou médicament inconnu")
     if p.get("en_pause"):
-        raise HTTPException(409, "Cette pharmacie a mis les réservations en pause. Essayez une autre officine.")
+        raise _indisponible("Cette pharmacie a mis les réservations en pause. Essayez une autre officine.")
     if not est_ouverte(p):
-        raise HTTPException(409, "Cette pharmacie est fermée. Choisissez une pharmacie ouverte ou de garde.")
+        raise _indisponible("Cette pharmacie est fermée. Choisissez une pharmacie ouverte ou de garde.")
 
     quantite = int(donnees["quantite"])
     if quantite < 1:
@@ -144,13 +203,15 @@ def reserver(db: Database, utilisateur: dict, donnees: dict) -> dict:
     ordonnance_id = donnees.get("ordonnance_id")
     if ordonnance_id:
         o = trouver_ordonnance(db, ordonnance_id)
+        if o.get("patient_id") not in (None, utilisateur["_id"]):
+            raise HTTPException(404, "Ordonnance introuvable ou expirée")
         ligne = next((lg for lg in o["lignes"] if lg["medicament_id"] == m["_id"]), None)
         if ligne is None:
             raise HTTPException(422, "Ce médicament n'est pas sur l'ordonnance scannée")
         deja = sum(
             r["quantite"]
             for r in db.reservations.find(
-                {"ordonnance_id": o["_id"], "medicament_id": m["_id"], "statut": {"$in": [*STATUTS_ACTIFS, "cloturee"]}}
+                {"ordonnance_id": o["_id"], "medicament_id": m["_id"], "statut": {"$in": [*STATUTS_ACTIFS, "retiree"]}}
             )
         )
         plafond = ligne["quantite"] - deja
@@ -176,11 +237,10 @@ def reserver(db: Database, utilisateur: dict, donnees: dict) -> dict:
 
     disponible, _ = stock_affiche(db, p["_id"], m["_id"])
     if disponible < quantite:
-        raise HTTPException(409, "Plus assez de stock dans cette pharmacie")
+        raise _indisponible("Plus assez de stock dans cette pharmacie")
 
     now = horloge.maintenant()
     doc = {
-        "code": _nouveau_code(db),
         "utilisateur_id": utilisateur["_id"],
         "profil_id": donnees["profil_id"],
         "profil_nom": donnees.get("profil_nom", "Moi")[:40],
@@ -192,9 +252,18 @@ def reserver(db: Database, utilisateur: dict, donnees: dict) -> dict:
         "niveau": int(donnees.get("niveau") or 1),
         "statut": "en_attente",
         "cree_le": now,
-        "limite_confirmation": now + DELAI_CONFIRMATION,
+        "expire_le": now + DELAI_CONFIRMATION,
     }
     doc["_id"] = db.reservations.insert_one(doc).inserted_id
+    recalculer(db, p["_id"], m["_id"])
+    notifier_officine(
+        db,
+        p["_id"],
+        "nouvelle_reservation",
+        "Nouvelle réservation",
+        f"{m['nom']} {m['dosage']} ×{quantite} : à confirmer dans les 15 min.",
+        reservation_id=str(doc["_id"]),
+    )
     return reservation_publique(db, doc, pour="patient")
 
 
@@ -208,16 +277,18 @@ def reservation_publique(db: Database, r: dict, pour: str) -> dict:
         "quantite": r["quantite"],
         "avec_ordonnance": r.get("ordonnance_id") is not None,
         "cree_le": r["cree_le"].isoformat(),
-        "limite_confirmation": r["limite_confirmation"].isoformat(),
-        "limite_retrait": r["limite_retrait"].isoformat() if r.get("limite_retrait") else None,
+        "expire_le": r["expire_le"].isoformat(),
+        "limite_confirmation": (r["cree_le"] + DELAI_CONFIRMATION).isoformat(),
+        "limite_retrait": (r["confirmee_le"] + DELAI_RETRAIT).isoformat() if r.get("confirmee_le") else None,
         "termine_le": r["termine_le"].isoformat() if r.get("termine_le") else None,
         "motif": r.get("motif"),
+        "sans_reponse": bool(r.get("sans_reponse")),
     }
     if pour == "patient":
         out.update(
             {
-                "code": r["code"],
-                "qr": f"RXCARE:{r['code']}",
+                "code": r.get("code"),
+                "qr": f"RXCARE:{r['code']}" if r.get("code") else None,
                 "profil_id": r["profil_id"],
                 "profil_nom": r["profil_nom"],
                 "pharmacie": pharmacie_publique(p),
@@ -227,7 +298,7 @@ def reservation_publique(db: Database, r: dict, pour: str) -> dict:
         )
     else:
         # Côté pharmacien : pas de nom ni de téléphone du patient, seulement le médicament
-        out["reference"] = r["code"][:2] + "••••"
+        out["reference"] = "N° " + str(r["_id"])[-4:].upper()
     return out
 
 
@@ -254,31 +325,17 @@ def mes_reservations(db: Database, utilisateur: dict) -> list[dict]:
 
 def annuler(db: Database, utilisateur: dict, reservation_id: str) -> dict:
     r = reservation_du_patient(db, utilisateur, reservation_id)
-    if r["statut"] not in STATUTS_ACTIFS:
+    etait_confirmee = r["statut"] == "confirmee"
+    if r["statut"] not in STATUTS_ACTIFS or not _changer_etat(
+        db,
+        r,
+        [r["statut"]],
+        {"statut": "annulee", "motif": "Annulée par le patient", "termine_le": horloge.maintenant()},
+    ):
         raise HTTPException(409, "Cette réservation n'est plus active")
-    db.reservations.update_one(
-        {"_id": r["_id"]},
-        {"$set": {"statut": "annulee", "motif": "Annulée par le patient", "termine_le": horloge.maintenant()}},
-    )
-    return reservation_publique(db, trouver_reservation(db, reservation_id), pour="patient")
-
-
-def recupere_par_patient(db: Database, utilisateur: dict, reservation_id: str) -> dict:
-    r = reservation_du_patient(db, utilisateur, reservation_id)
-    if r["statut"] != "confirmee":
-        raise HTTPException(409, "Seule une réservation confirmée peut être marquée récupérée")
-    _cloturer(db, r, "J'ai récupéré (déclaré par le patient)")
-    return reservation_publique(db, trouver_reservation(db, reservation_id), pour="patient")
-
-
-def _cloturer(db: Database, r: dict, motif: str) -> None:
-    db.reservations.update_one(
-        {"_id": r["_id"]},
-        {"$set": {"statut": "cloturee", "motif": motif, "termine_le": horloge.maintenant()}},
-    )
-    # Démo : on imite le pharmacien qui retire les boîtes de son logiciel, puis on relit le stock.
-    logiciel_officine.enregistrer_vente(db, r["pharmacie_id"], r["medicament_id"], r["quantite"])
-    synchroniser_pharmacie(db, db.pharmacies.find_one({"_id": r["pharmacie_id"]}))
+    if etait_confirmee:
+        _remettre_en_stock(db, r)
+    return reservation_publique(db, r, pour="patient")
 
 
 # ------------------------------------------------------------------ côté pharmacien
@@ -291,8 +348,8 @@ def reservations_officine(db: Database, pharmacien: dict) -> dict:
         return [reservation_publique(db, r, pour="pharmacien") for r in db.reservations.find({"pharmacie_id": pid, **filtre}).sort(*tri).limit(50)]
     debut_jour = horloge.maintenant_tunis().replace(hour=0, minute=0, second=0, microsecond=0)
     return {
-        "a_confirmer": liste({"statut": "en_attente"}, ("limite_confirmation", 1)),
-        "a_remettre": liste({"statut": "confirmee"}, ("limite_retrait", 1)),
+        "a_confirmer": liste({"statut": "en_attente"}, ("expire_le", 1)),
+        "a_remettre": liste({"statut": "confirmee"}, ("expire_le", 1)),
         "terminees": liste(
             {"statut": {"$nin": STATUTS_ACTIFS}, "cree_le": {"$gte": debut_jour}}, ("termine_le", -1)
         ),
@@ -308,49 +365,45 @@ def _reservation_officine(db: Database, pharmacien: dict, reservation_id: str) -
 
 
 def confirmer(db: Database, pharmacien: dict, reservation_id: str) -> dict:
+    """DS4, étapes 13 à 18."""
     r = _reservation_officine(db, pharmacien, reservation_id)
-    if r["statut"] != "en_attente":
-        raise HTTPException(409, "Trop tard : la réservation n'est plus en attente")
     now = horloge.maintenant()
-    db.reservations.update_one(
-        {"_id": r["_id"]},
-        {"$set": {"statut": "confirmee", "confirmee_le": now, "limite_retrait": now + DELAI_RETRAIT}},
-    )
+    champs = {
+        "statut": "confirmee",
+        "confirmee_le": now,
+        "expire_le": now + DELAI_RETRAIT,
+        "code": _nouveau_code(db),
+    }
+    if r["statut"] != "en_attente" or not _changer_etat(db, r, ["en_attente"], champs):
+        raise HTTPException(409, "Trop tard : la réservation n'est plus en attente")
+    logiciel_officine.enregistrer_mise_de_cote(db, r["pharmacie_id"], r["medicament_id"], r["quantite"])
+    _relire_officine(db, r["pharmacie_id"])
     _notifier_patient(db, r, "confirmee")
-    return reservation_publique(db, trouver_reservation(db, reservation_id), pour="pharmacien")
+    return reservation_publique(db, r, pour="pharmacien")
 
 
 def refuser(db: Database, pharmacien: dict, reservation_id: str, motif: str) -> dict:
+    """DS4, étapes 19 à 24."""
     r = _reservation_officine(db, pharmacien, reservation_id)
-    if r["statut"] != "en_attente":
-        raise HTTPException(409, "Trop tard : la réservation n'est plus en attente")
     texte = MOTIFS_REFUS.get(motif, MOTIFS_REFUS["autre"])
-    db.reservations.update_one(
-        {"_id": r["_id"]},
-        {"$set": {"statut": "refusee", "motif": texte, "termine_le": horloge.maintenant()}},
-    )
-    r["motif"] = texte
+    champs = {"statut": "refusee", "motif": texte, "termine_le": horloge.maintenant()}
+    if r["statut"] != "en_attente" or not _changer_etat(db, r, ["en_attente"], champs):
+        raise HTTPException(409, "Trop tard : la réservation n'est plus en attente")
     _notifier_patient(db, r, "refusee")
-    return reservation_publique(db, trouver_reservation(db, reservation_id), pour="pharmacien")
+    return reservation_publique(db, r, pour="pharmacien")
 
 
-def lire_qr(db: Database, pharmacien: dict, contenu: str) -> dict:
-    """Le pharmacien scanne le QR (ou tape le code) : on retrouve la réservation de son officine."""
+def verifier_qr(db: Database, pharmacien: dict, contenu: str) -> dict:
+    """DS5 : une réservation de cette officine, CONFIRMEE et non expirée, passe à RETIREE.
+
+    Un seul message de refus (autre officine, code inconnu, expiré ou déjà utilisé).
+    """
     mettre_a_jour_statuts(db)
     code = contenu.strip().upper().removeprefix("RXCARE:")
-    r = db.reservations.find_one({"code": code})
-    if r is None or r["pharmacie_id"] != pharmacien["pharmacie_id"]:
-        raise HTTPException(404, "Aucune réservation de votre officine avec ce code")
-    if r["statut"] == "en_attente":
-        raise HTTPException(409, "Réservation pas encore confirmée : confirmez-la d'abord")
-    if r["statut"] != "confirmee":
-        raise HTTPException(409, f"Réservation déjà terminée ({r['statut']})")
-    return reservation_publique(db, r, pour="pharmacien") | {"code": r["code"]}
-
-
-def remettre(db: Database, pharmacien: dict, reservation_id: str) -> dict:
-    r = _reservation_officine(db, pharmacien, reservation_id)
-    if r["statut"] != "confirmee":
-        raise HTTPException(409, "Seule une réservation confirmée peut être remise")
-    _cloturer(db, r, "Remis au patient (QR scanné)")
-    return reservation_publique(db, trouver_reservation(db, reservation_id), pour="pharmacien")
+    now = horloge.maintenant()
+    r = db.reservations.find_one({"code": code, "pharmacie_id": pharmacien["pharmacie_id"]})
+    if r is None or not _changer_etat(
+        db, r, ["confirmee"], {"statut": "retiree", "motif": "Remis au patient (QR scanné)", "termine_le": now}
+    ):
+        raise HTTPException(404, "QR non valide")
+    return reservation_publique(db, r, pour="pharmacien") | {"code": code}

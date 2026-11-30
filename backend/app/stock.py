@@ -1,8 +1,11 @@
-"""Stock affiché par RX Care.
+"""Stock affiché par RX Care (classe « Stock »).
 
-Règle anti-erreur : stock affiché = stock lu par l'API du logiciel − réservations en attente ou confirmées.
+DS7 : stock affiché = quantité lue par l'API du logiciel − réservations EN_ATTENTE.
+Une réservation confirmée n'est plus déduite : en confirmant, le pharmacien retire les boîtes
+de son logiciel, la quantité lue les exclut donc déjà.
 On n'affiche jamais une quantité, seulement un niveau : Disponible (≥ 3), Peu de stock (1–2), Rupture (0).
 """
+import logging
 from datetime import date, datetime, timedelta
 
 from pymongo import UpdateOne
@@ -13,6 +16,9 @@ from .zones import DELEGATIONS
 
 SYNCHRO_MINUTES = 5
 STATUTS_ACTIFS = ["en_attente", "confirmee"]
+# Filtre des officines visibles des patients
+OFFICINE_ACTIVE = {"etat": "active"}
+journal = logging.getLogger("rxcare")
 
 
 def niveau(quantite: int) -> str:
@@ -27,18 +33,27 @@ def niveau(quantite: int) -> str:
 
 
 def synchroniser_pharmacie(db: Database, pharmacie: dict) -> datetime:
-    """Lit le logiciel d'une officine (lecture seule) et met à jour la copie RX Care."""
-    now = horloge.maintenant()
+    """DS7 : lit le logiciel d'une officine (lecture seule) et met à jour la copie RX Care.
+
+    Lève ErreurLogiciel si l'API ne répond pas ou refuse la clé : rien n'est alors modifié,
+    on garde le dernier stock et son heure.
+    """
+    logiciel = pharmacie.get("logiciel")
+    if not logiciel:
+        raise logiciel_officine.CleInvalide(pharmacie["_id"])
     medicaments = [m["_id"] for m in db.medicaments.find({}, {"_id": 1})]
-    lu = logiciel_officine.lire_stock(db, pharmacie["_id"], medicaments)
+    lu = logiciel_officine.lire_stock(db, pharmacie["_id"], medicaments, logiciel["cle"])
+    now = horloge.maintenant()
+    en_attente = quantites_en_attente_officine(db, pharmacie["_id"])
     db.stocks.bulk_write(
         [
             UpdateOne(
                 {"pharmacie_id": pharmacie["_id"], "medicament_id": med},
                 {
                     "$set": {
-                        "quantite": q,
-                        "synchro_le": now,
+                        "quantite_lue": q,
+                        "quantite_affichee": max(0, q - en_attente.get(med, 0)),
+                        "mis_a_jour_le": now,
                         "delegation": pharmacie["delegation"],
                         "gouvernorat": pharmacie["gouvernorat"],
                     }
@@ -48,27 +63,31 @@ def synchroniser_pharmacie(db: Database, pharmacie: dict) -> datetime:
             for med, q in lu.items()
         ]
     )
-    db.pharmacies.update_one({"_id": pharmacie["_id"]}, {"$set": {"synchro_le": now}})
+    db.pharmacies.update_one({"_id": pharmacie["_id"]}, {"$set": {"logiciel.derniere_synchro": now}})
     return now
 
 
 def synchroniser(db: Database, forcer: bool = False) -> None:
-    """Synchronise toutes les officines connectées si la dernière lecture date de plus de 5 min."""
+    """DS7 : toutes les 5 min, pour chaque officine active."""
     now = horloge.maintenant()
     meta = db.meta.find_one({"_id": "synchro"})
     if not forcer and meta and now - meta["le"] < timedelta(minutes=SYNCHRO_MINUTES):
         return
     db.meta.update_one({"_id": "synchro"}, {"$set": {"le": now}}, upsert=True)
-    for p in db.pharmacies.find({"logiciel": {"$ne": None}}):
-        synchroniser_pharmacie(db, p)
+    for p in db.pharmacies.find({**OFFICINE_ACTIVE, "logiciel": {"$ne": None}}):
+        try:
+            synchroniser_pharmacie(db, p)
+        except logiciel_officine.ErreurLogiciel as e:
+            journal.warning("Logiciel de %s illisible (%s) : dernier stock conservé", p["_id"], type(e).__name__)
     # Import local pour éviter un import circulaire
     from .alertes import verifier_alertes
 
     verifier_alertes(db)
 
 
-def quantites_reservees(db: Database, medicament_id: str, pharmacies: list[str] | None = None) -> dict[str, int]:
-    filtre: dict = {"medicament_id": medicament_id, "statut": {"$in": STATUTS_ACTIFS}}
+def quantites_en_attente(db: Database, medicament_id: str, pharmacies: list[str] | None = None) -> dict[str, int]:
+    """Boîtes demandées mais pas encore confirmées, par officine."""
+    filtre: dict = {"medicament_id": medicament_id, "statut": "en_attente"}
     if pharmacies is not None:
         filtre["pharmacie_id"] = {"$in": pharmacies}
     reserve: dict[str, int] = {}
@@ -77,12 +96,29 @@ def quantites_reservees(db: Database, medicament_id: str, pharmacies: list[str] 
     return reserve
 
 
+def quantites_en_attente_officine(db: Database, pharmacie_id: str) -> dict[str, int]:
+    reserve: dict[str, int] = {}
+    for r in db.reservations.find({"pharmacie_id": pharmacie_id, "statut": "en_attente"}):
+        reserve[r["medicament_id"]] = reserve.get(r["medicament_id"], 0) + r["quantite"]
+    return reserve
+
+
+def recalculer(db: Database, pharmacie_id: str, medicament_id: str) -> None:
+    """Après un changement d'état d'une réservation : met à jour le stock affiché."""
+    filtre = {"pharmacie_id": pharmacie_id, "medicament_id": medicament_id}
+    s = db.stocks.find_one(filtre)
+    if s is None:
+        return
+    attente = quantites_en_attente(db, medicament_id, [pharmacie_id]).get(pharmacie_id, 0)
+    db.stocks.update_one(filtre, {"$set": {"quantite_affichee": max(0, s["quantite_lue"] - attente)}})
+
+
 def stock_affiche(db: Database, pharmacie_id: str, medicament_id: str) -> tuple[int, datetime | None]:
     s = db.stocks.find_one({"pharmacie_id": pharmacie_id, "medicament_id": medicament_id})
     if s is None:
         return 0, None
-    reserve = quantites_reservees(db, medicament_id, [pharmacie_id]).get(pharmacie_id, 0)
-    return max(0, s["quantite"] - reserve), s["synchro_le"]
+    attente = quantites_en_attente(db, medicament_id, [pharmacie_id]).get(pharmacie_id, 0)
+    return max(0, s["quantite_lue"] - attente), s["mis_a_jour_le"]
 
 
 # ------------------------------------------------------------------ horaires et gardes
@@ -141,6 +177,7 @@ def pharmacie_publique(p: dict) -> dict:
         "de_garde": de_garde(p, aujourd_hui),
         "ouverte": est_ouverte(p),
         "en_pause": bool(p.get("en_pause")),
+        "etat": p.get("etat"),
     }
 
 

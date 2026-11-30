@@ -174,6 +174,56 @@ class Recherche {
   );
 }
 
+/// Un médicament d'une recherche à plusieurs, avec les officines qui l'ont.
+class StockMedicament {
+  const StockMedicament(this.medicament, this.pharmacies);
+
+  final Medicament medicament;
+  final List<Pharmacie> pharmacies;
+
+  bool get rupture => pharmacies.isEmpty;
+
+  factory StockMedicament.fromJson(Json j) => StockMedicament(
+    Medicament.fromJson(j['medicament'] as Json),
+    [for (final p in j['pharmacies'] as List) Pharmacie.fromJson(p as Json)],
+  );
+}
+
+enum CasRecherche { complet, partiel, rupture }
+
+/// Recherche des médicaments d'une ordonnance (trois cas du diagramme DS3).
+class RechercheMultiple {
+  const RechercheMultiple(
+    this.zone,
+    this.cas,
+    this.officinesCompletes,
+    this.medicaments,
+  );
+
+  final ZoneRecherche zone;
+  final CasRecherche cas;
+  final List<Pharmacie> officinesCompletes;
+  final List<StockMedicament> medicaments;
+
+  List<Medicament> get manquants => [
+    for (final m in medicaments)
+      if (m.rupture) m.medicament,
+  ];
+
+  factory RechercheMultiple.fromJson(Json j) => RechercheMultiple(
+    ZoneRecherche.fromJson(j),
+    CasRecherche.values.byName(j['cas'] as String),
+    [
+      for (final p in j['officines_completes'] as List)
+        Pharmacie.fromJson(p as Json),
+    ],
+    [
+      for (final m in j['medicaments'] as List)
+        StockMedicament.fromJson(m as Json),
+    ],
+  );
+}
+
 class Garde {
   const Garde(this.zone, this.pharmacies);
 
@@ -266,11 +316,12 @@ class Reservation {
     this.delegation,
     this.niveau = 1,
     this.reference,
+    this.sansReponse = false,
   });
 
   final String id;
 
-  /// en_attente, confirmee, cloturee, refusee, annulee, expiree
+  /// en_attente, confirmee, retiree, refusee, annulee, expiree
   final String statut;
   final Medicament medicament;
   final int quantite;
@@ -290,8 +341,12 @@ class Reservation {
   final String? reference;
 
   bool get active => statut == 'en_attente' || statut == 'confirmee';
-  bool get echec =>
-      statut == 'refusee' || (statut == 'expiree' && limiteRetrait == null);
+
+  /// Annulée par le serveur : la pharmacie n'a pas répondu en 15 min.
+  final bool sansReponse;
+
+  /// La pharmacie n'a pas servi : on propose la suivante.
+  bool get echec => statut == 'refusee' || sansReponse;
 
   factory Reservation.fromJson(Json j) => Reservation(
     id: j['id'] as String,
@@ -314,6 +369,7 @@ class Reservation {
     delegation: j['delegation'] as String?,
     niveau: j['niveau'] as int? ?? 1,
     reference: j['reference'] as String?,
+    sansReponse: j['sans_reponse'] as bool? ?? false,
   );
 }
 
@@ -395,7 +451,7 @@ class Officine {
   const Officine({
     required this.pharmacienNom,
     required this.numeroOrdre,
-    required this.telephone,
+    required this.email,
     required this.pharmacie,
     required this.logiciel,
     required this.synchroLe,
@@ -405,7 +461,7 @@ class Officine {
 
   final String pharmacienNom;
   final String numeroOrdre;
-  final String telephone;
+  final String email;
   final Pharmacie pharmacie;
   final String? logiciel;
   final DateTime? synchroLe;
@@ -417,7 +473,7 @@ class Officine {
     return Officine(
       pharmacienNom: ph['nom'] as String,
       numeroOrdre: ph['numero_ordre'] as String,
-      telephone: ph['telephone'] as String,
+      email: ph['email'] as String,
       pharmacie: Pharmacie.fromJson(j['pharmacie'] as Json),
       logiciel: (j['logiciel'] as Json?)?['nom'] as String?,
       synchroLe: _dateOuNull(j['synchro_le']),

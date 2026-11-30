@@ -8,20 +8,21 @@ import '../../widgets/connexion.dart';
 import 'inscription_screen.dart';
 import 'officine_screen.dart';
 
-/// Entrée pharmacien : se connecter (téléphone + code) ou inscrire son officine.
+/// Entrée pharmacien : se connecter (e-mail + mot de passe) ou inscrire son officine.
 class PharmacienAccueilScreen extends StatelessWidget {
   const PharmacienAccueilScreen({super.key});
 
-  Future<void> _connexion(BuildContext context, {String? telephone}) async {
-    final ok = await demanderConnexion(
-      context,
-      role: 'pharmacien',
-      titre: tr('Connexion de l\'officine'),
-      texte: tr('Le numéro de téléphone donné à l\'inscription.'),
-      telephoneInitial: telephone,
-      verifier: (t, c) => api.connecterPharmacien(t, c),
+  Future<void> _connexion(
+    BuildContext context, {
+    String? email,
+    String? motDePasse,
+  }) async {
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _FeuilleOfficine(email: email, motDePasse: motDePasse),
     );
-    if (ok && context.mounted) {
+    if (ok == true && context.mounted) {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => const OfficineScreen()),
       );
@@ -75,7 +76,8 @@ class PharmacienAccueilScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     _ComptesDemo(
-                      onChoisir: (t) => _connexion(context, telephone: t),
+                      onChoisir: (e, m) =>
+                          _connexion(context, email: e, motDePasse: m),
                     ),
                   ],
                 ),
@@ -86,6 +88,86 @@ class PharmacienAccueilScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// DS2, côté pharmacien.
+class _FeuilleOfficine extends StatefulWidget {
+  const _FeuilleOfficine({this.email, this.motDePasse});
+
+  final String? email;
+  final String? motDePasse;
+
+  @override
+  State<_FeuilleOfficine> createState() => _FeuilleOfficineState();
+}
+
+class _FeuilleOfficineState extends State<_FeuilleOfficine> {
+  late final _email = TextEditingController(text: widget.email);
+  late final _motDePasse = TextEditingController(text: widget.motDePasse);
+  String? _erreur;
+  bool _enCours = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _motDePasse.dispose();
+    super.dispose();
+  }
+
+  Future<void> _valider() async {
+    if (_enCours) return;
+    setState(() {
+      _enCours = true;
+      _erreur = null;
+    });
+    try {
+      await api.connecterPharmacien(_email.text.trim(), _motDePasse.text);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _erreur = e.toString());
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      20,
+      0,
+      20,
+      20 + MediaQuery.viewInsetsOf(context).bottom,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          tr('Connexion de l\'officine'),
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _email,
+          keyboardType: TextInputType.emailAddress,
+          autocorrect: false,
+          decoration: InputDecoration(
+            hintText: tr('E-mail'),
+            prefixIcon: const Icon(Icons.alternate_email_rounded, color: encre),
+          ),
+        ),
+        const SizedBox(height: 10),
+        ChampMotDePasse(_motDePasse, onSubmitted: _valider),
+        if (_erreur != null) MessageChamp(_erreur!),
+        const SizedBox(height: 16),
+        BoutonEnvoi(
+          texte: tr('Se connecter'),
+          enCours: _enCours,
+          onPressed: _valider,
+        ),
+      ],
+    ),
+  );
 }
 
 class _Choix extends StatelessWidget {
@@ -152,11 +234,11 @@ class _Choix extends StatelessWidget {
   }
 }
 
-/// Démonstration : les officines fictives et leur téléphone, pour se connecter sans chercher.
+/// Démonstration : les officines fictives et leur e-mail, pour se connecter sans chercher.
 class _ComptesDemo extends StatefulWidget {
   const _ComptesDemo({required this.onChoisir});
 
-  final ValueChanged<String> onChoisir;
+  final void Function(String email, String motDePasse) onChoisir;
 
   @override
   State<_ComptesDemo> createState() => _ComptesDemoState();
@@ -193,9 +275,12 @@ class _ComptesDemoState extends State<_ComptesDemo> {
                         c['pharmacie'] as String,
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      subtitle: Text('${c['adresse']} · ${c['telephone']}'),
+                      subtitle: Text('${c['adresse']} · ${c['email']}'),
                       trailing: const Icon(Icons.login_rounded, size: 18),
-                      onTap: () => widget.onChoisir(c['telephone'] as String),
+                      onTap: () => widget.onChoisir(
+                        c['email'] as String,
+                        c['mot_de_passe'] as String,
+                      ),
                     ),
                 ],
               );

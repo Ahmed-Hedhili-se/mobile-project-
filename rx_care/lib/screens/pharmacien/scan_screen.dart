@@ -7,7 +7,8 @@ import '../../models.dart';
 import '../../theme.dart';
 import '../../widgets/communs.dart';
 
-/// Au comptoir : scanner le QR du patient (ou taper le code), vérifier, remettre.
+/// DS5, au comptoir : scanner le QR du patient (ou taper le code). Un QR valide marque
+/// la réservation « retirée » : le pharmacien remet les boîtes et encaisse.
 class ScanScreen extends StatefulWidget {
   const ScanScreen({super.key});
 
@@ -23,7 +24,7 @@ class _ScanScreenState extends State<ScanScreen> {
   Reservation? _trouvee;
   String? _erreur;
   bool _enCours = false;
-  bool _remise = false;
+  String? _dernierRefuse;
 
   @override
   void dispose() {
@@ -32,8 +33,10 @@ class _ScanScreenState extends State<ScanScreen> {
     super.dispose();
   }
 
-  Future<void> _lire(String contenu) async {
+  Future<void> _lire(String contenu, {bool camera = false}) async {
     if (_enCours || _trouvee != null) return;
+    // La caméra voit le même QR en continu : on ne le renvoie pas en boucle
+    if (camera && contenu == _dernierRefuse) return;
     setState(() {
       _enCours = true;
       _erreur = null;
@@ -43,18 +46,9 @@ class _ScanScreenState extends State<ScanScreen> {
       if (!mounted) return;
       await _controleur.stop();
       setState(() => _trouvee = r);
-    } catch (e) {
-      if (mounted) setState(() => _erreur = e.toString());
-    } finally {
-      if (mounted) setState(() => _enCours = false);
-    }
-  }
-
-  Future<void> _remettre() async {
-    setState(() => _enCours = true);
-    try {
-      await api.remettre(_trouvee!.id);
-      if (mounted) setState(() => _remise = true);
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) _dernierRefuse = contenu;
+      if (mounted) setState(() => _erreur = e.message);
     } catch (e) {
       if (mounted) setState(() => _erreur = e.toString());
     } finally {
@@ -108,7 +102,7 @@ class _ScanScreenState extends State<ScanScreen> {
                   controller: _controleur,
                   onDetect: (capture) {
                     final valeur = capture.barcodes.firstOrNull?.rawValue;
-                    if (valeur != null) _lire(valeur);
+                    if (valeur != null) _lire(valeur, camera: true);
                   },
                   errorBuilder: (context, erreur) => Container(
                     color: encreNuit,
@@ -190,26 +184,6 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Widget _resultat(Reservation r) {
-    if (_remise) {
-      return Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: MessageEtat(
-          icone: Icons.check_circle_rounded,
-          titre: tr('Remis au patient'),
-          texte: tr(
-            'Réservation clôturée. Pensez à retirer les boîtes de votre logiciel si ce n\'est pas fait.',
-          ),
-          action: FilledButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(tr('Retour aux réservations')),
-          ),
-        ),
-      );
-    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -225,16 +199,28 @@ class _ScanScreenState extends State<ScanScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.verified_rounded, color: vertCroix),
-                  const SizedBox(width: 8),
-                  Text(
-                    trf('Réservation {c} valide', {'c': r.code ?? ''}),
-                    style: const TextStyle(
-                      color: vertCroix,
-                      fontWeight: FontWeight.w600,
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: vertCroix,
+                    size: 30,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      tr('Remis au patient'),
+                      style: const TextStyle(
+                        color: vertCroix,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                trf('Réservation {c} valide', {'c': r.code ?? ''}),
+                style: const TextStyle(color: texteDoux),
               ),
               const SizedBox(height: 12),
               Row(
@@ -262,26 +248,20 @@ class _ScanScreenState extends State<ScanScreen> {
                     'Quantité déjà plafonnée à celle de l\'ordonnance scannée.',
                   ),
                 ),
-              _Verif(tr('Encaissez au comptoir, comme d\'habitude.')),
+              _Verif(tr('Remettez les boîtes et encaissez au comptoir.')),
             ],
           ),
         ),
-        if (_erreur != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(_erreur!, style: const TextStyle(color: briqueNon)),
-          ),
         const SizedBox(height: 16),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-          onPressed: _enCours ? null : _remettre,
-          icon: const Icon(Icons.handshake_outlined),
-          label: Text(tr('Remis au patient')),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('Retour aux réservations')),
         ),
         TextButton(
           onPressed: () async {
             setState(() {
               _trouvee = null;
+              _dernierRefuse = null;
               _code.clear();
             });
             await _controleur.start();

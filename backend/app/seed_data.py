@@ -5,6 +5,7 @@ Les pharmacies, les pharmaciens et les numéros de téléphone sont fictifs.
 import math
 import unicodedata
 
+from .auth import hacher
 from .zones import DELEGATIONS, GOUVERNORATS
 
 
@@ -120,8 +121,11 @@ def numero_ordre(n: int) -> str:
     return str(10001 + n)
 
 
-def telephone_pharmacien(n: int) -> str:
-    return f"98{n + 1:06d}"
+MOT_DE_PASSE_DEMO = "demo1234"
+
+
+def email_pharmacien(n: int) -> str:
+    return f"officine{n + 1}@demo.rxcare.tn"
 
 
 def a_un_compte(n: int) -> bool:
@@ -157,8 +161,10 @@ def documents_pharmacies() -> list[dict]:
                         },
                         "horaires": {"ouverture": "08:00", "fermeture": "20:00"},
                         "en_pause": False,
-                        # Toutes les officines de démo ont déjà branché leur logiciel (lecture seule)
-                        "logiciel": {"nom": "Officine Pro (démo)", "cle": "RO-DEMO"},
+                        # Les officines de démo inscrites sont actives, logiciel déjà branché.
+                        # Les autres (une sur dix) ne sont pas inscrites : invisibles des patients.
+                        "etat": "active" if a_un_compte(n) else None,
+                        "logiciel": {"nom": "Officine Pro (démo)", "cle": "RO-DEMO"} if a_un_compte(n) else None,
                     }
                 )
                 n += 1
@@ -178,12 +184,15 @@ def documents_ordre(pharmacies: list[dict]) -> list[dict]:
 
 
 def documents_pharmaciens(pharmacies: list[dict]) -> list[dict]:
+    # Un seul calcul du condensat : tous les comptes de démo ont le même mot de passe
+    condensat = hacher(MOT_DE_PASSE_DEMO)
     return [
         {
-            "_id": f"pharmacien-{p['numero']}",
+            "_id": f"pharmacien-{numero_ordre(p['numero'])}",
             "numero_ordre": numero_ordre(p["numero"]),
             "nom": f"{PRENOMS[p['numero'] % len(PRENOMS)]} {INITIALES[p['numero'] % len(INITIALES)]}.",
-            "telephone": telephone_pharmacien(p["numero"]),
+            "email": email_pharmacien(p["numero"]),
+            "mot_de_passe_hash": condensat,
             "pharmacie_id": p["_id"],
         }
         for p in pharmacies

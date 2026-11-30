@@ -9,7 +9,6 @@ import '../../models.dart';
 import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/communs.dart';
-import '../../widgets/connexion.dart';
 import '../../widgets/croix_led.dart';
 import '../../widgets/plan_pharmacies.dart';
 import 'pharmacie_sheet.dart';
@@ -85,7 +84,6 @@ class _ResultatsScreenState extends State<ResultatsScreen> {
   }
 
   Future<void> _suivre() async {
-    if (!await assurerConnexionPatient(context) || !mounted) return;
     try {
       await api.suivre(
         widget.medicament,
@@ -505,10 +503,10 @@ class _RienEnStock extends StatelessWidget {
           Text(
             onElargir != null
                 ? tr(
-                    'Élargissez la recherche, ou suivez le médicament : vous serez prévenu dès son retour.',
+                    'Élargissez la zone, ou demandez une alerte : vous serez prévenu dès son retour.',
                   )
                 : tr(
-                    'Suivez le médicament : vous serez prévenu dès qu\'une officine le reçoit.',
+                    'Demandez une alerte : vous serez prévenu dès qu\'une officine le reçoit.',
                   ),
             style: const TextStyle(color: texteDoux),
           ),
@@ -520,7 +518,7 @@ class _RienEnStock extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onSuivre,
                 icon: const Icon(Icons.notifications_active_outlined),
-                label: Text(tr('Suivre ce médicament')),
+                label: Text(tr('M\'alerter')),
               ),
             ],
           ),

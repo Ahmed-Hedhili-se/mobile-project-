@@ -7,7 +7,6 @@ import '../../config.dart';
 import '../../format.dart';
 import '../../i18n.dart';
 import '../../models.dart';
-import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/communs.dart';
 import '../../widgets/compte_a_rebours.dart';
@@ -29,6 +28,9 @@ class _OfficineScreenState extends State<OfficineScreen> {
   Object? _erreur;
   Timer? _minuterie;
   final Set<String> _envois = {};
+  List<NotificationRx> _notifications = [];
+  int _nonLues = 0;
+  Set<String>? _vues;
 
   @override
   void initState() {
@@ -51,8 +53,10 @@ class _OfficineScreenState extends State<OfficineScreen> {
       final resultats = await Future.wait([
         api.officine(),
         api.reservationsOfficine(),
+        api.notificationsOfficine(),
       ]);
       if (!mounted) return;
+      _annoncer(resultats[2] as Notifications);
       setState(() {
         _officine = resultats[0] as Officine;
         _reservations = resultats[1] as ReservationsOfficine;
@@ -70,6 +74,66 @@ class _OfficineScreenState extends State<OfficineScreen> {
     } catch (e) {
       if (mounted) setState(() => _erreur = e);
     }
+  }
+
+  /// « Nouvelle réservation », « Remettez les boîtes en stock » : annoncées à leur arrivée.
+  /// (Tiendra lieu de notification push tant que FCM n'est pas branché.)
+  void _annoncer(Notifications n) {
+    final vues = _vues;
+    final nouvelles = [
+      for (final x in n.liste)
+        if (!x.lu && !(vues?.contains(x.id) ?? false)) x,
+    ];
+    _vues = {for (final x in n.liste) x.id};
+    _notifications = n.liste;
+    _nonLues = n.nonLues;
+    // Au premier chargement, la pastille suffit
+    if (vues != null && nouvelles.isNotEmpty) {
+      final x = nouvelles.first;
+      afficherMessage(context, '${tr(x.titre)} · ${x.texte}');
+    }
+  }
+
+  Future<void> _voirNotifications() async {
+    final liste = _notifications;
+    setState(() => _nonLues = 0);
+    api.notificationsOfficineLues().ignore();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+        ),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          children: [
+            Text(
+              tr('Notifications'),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+            ),
+            if (liste.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(tr('Rien pour l\'instant')),
+              ),
+            for (final x in liste)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  tr(x.titre),
+                  style: TextStyle(
+                    fontWeight: x.lu ? FontWeight.w500 : FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text('${x.texte}\n${ilYa(x.creeLe)}'),
+                isThreeLine: true,
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _agir(
@@ -173,32 +237,53 @@ class _OfficineScreenState extends State<OfficineScreen> {
             child: Column(
               children: [
                 EnTeteEncre(
-                  action: PopupMenuButton<String>(
-                    icon: const Icon(
-                      Icons.more_vert_rounded,
-                      color: Colors.white,
-                    ),
-                    onSelected: (v) async {
-                      if (v == 'profil') {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => ProfilOfficineScreen(officine: o),
+                  action: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: tr('Notifications'),
+                        onPressed: _voirNotifications,
+                        icon: Badge(
+                          isLabelVisible: _nonLues > 0,
+                          label: Text('$_nonLues'),
+                          backgroundColor: vertNeon,
+                          textColor: encre,
+                          child: const Icon(
+                            Icons.notifications_none_rounded,
+                            color: Colors.white,
                           ),
-                        );
-                        _rafraichir();
-                      } else {
-                        session.deconnecterPharmacien();
-                        if (context.mounted) Navigator.of(context).pop();
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'profil',
-                        child: Text(tr('Profil de l\'officine')),
+                        ),
                       ),
-                      PopupMenuItem(
-                        value: 'deconnexion',
-                        child: Text(tr('Se déconnecter')),
+                      PopupMenuButton<String>(
+                        icon: const Icon(
+                          Icons.more_vert_rounded,
+                          color: Colors.white,
+                        ),
+                        onSelected: (v) async {
+                          if (v == 'profil') {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    ProfilOfficineScreen(officine: o),
+                              ),
+                            );
+                            _rafraichir();
+                          } else {
+                            _minuterie?.cancel();
+                            await api.seDeconnecter(Role.pharmacien);
+                            if (context.mounted) Navigator.of(context).pop();
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'profil',
+                            child: Text(tr('Profil de l\'officine')),
+                          ),
+                          PopupMenuItem(
+                            value: 'deconnexion',
+                            child: Text(tr('Se déconnecter')),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -722,7 +807,7 @@ class _CarteTerminee extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final couleur = r.statut == 'cloturee' ? vertCroix : texteDoux;
+    final couleur = r.statut == 'retiree' ? vertCroix : texteDoux;
     return _Carte(
       child: _EnTeteMedicament(
         r,

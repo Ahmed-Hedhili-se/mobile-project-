@@ -10,6 +10,7 @@ import '../../session.dart';
 import '../../theme.dart';
 import '../../widgets/communs.dart';
 import '../../widgets/compte_a_rebours.dart';
+import '../../widgets/connexion.dart';
 import 'garde_screen.dart';
 import 'notifications_screen.dart';
 import 'ordonnance_screen.dart';
@@ -57,19 +58,14 @@ class _PatientAccueilScreenState extends State<PatientAccueilScreen> {
   }
 
   Future<void> _rafraichir() async {
-    if (!session.patientConnecte) {
-      if (mounted) {
-        setState(() {
-          _reservations = [];
-          _alertes = [];
-          _nonLues = 0;
-        });
-      }
-      return;
+    final connecte = session.patientConnecte;
+    if (!connecte && _reservations.isNotEmpty && mounted) {
+      setState(() => _reservations = []);
     }
     try {
+      // Alertes et notifications marchent sans compte (jeton de l'appareil)
       final resultats = await Future.wait([
-        api.mesReservations(),
+        connecte ? api.mesReservations() : Future.value(<Reservation>[]),
         api.alertes(),
         api.notifications(),
       ]);
@@ -102,12 +98,10 @@ class _PatientAccueilScreenState extends State<PatientAccueilScreen> {
               padding: const EdgeInsets.only(bottom: 32),
               children: [
                 EnTeteEncre(
-                  action: session.patientConnecte
-                      ? _Cloche(
-                          nonLues: _nonLues,
-                          onTap: () => _ouvrir(const NotificationsScreen()),
-                        )
-                      : null,
+                  action: _Cloche(
+                    nonLues: _nonLues,
+                    onTap: () => _ouvrir(const NotificationsScreen()),
+                  ),
                   children: [
                     TitreEnTete(
                       tr('Pour qui cherchez-vous ?'),
@@ -236,7 +230,11 @@ class _PatientAccueilScreenState extends State<PatientAccueilScreen> {
                         ),
                       ],
                       const SizedBox(height: 24),
-                      _PiedCompte(onChange: _rafraichir),
+                      _PiedCompte(
+                        onChange: _rafraichir,
+                        // DS1, étape 15 : après l'inscription, l'écran « Rechercher »
+                        onInscrit: () => _ouvrir(const RechercheScreen()),
+                      ),
                     ],
                   ),
                 ),
@@ -612,7 +610,7 @@ class CarteReservation extends StatelessWidget {
     final couleur = switch (r.statut) {
       'confirmee' => vertCroix,
       'en_attente' => ambrePartiel,
-      'cloturee' => encre,
+      'retiree' => encre,
       _ => briqueNon,
     };
     return Material(
@@ -685,33 +683,61 @@ class CarteReservation extends StatelessWidget {
 }
 
 class _PiedCompte extends StatelessWidget {
-  const _PiedCompte({required this.onChange});
+  const _PiedCompte({required this.onChange, required this.onInscrit});
 
   final VoidCallback onChange;
+  final VoidCallback onInscrit;
+
+  Future<void> _acces(BuildContext context, {bool inscription = false}) async {
+    final acces = await demanderAccesPatient(context, inscription: inscription);
+    if (acces == Acces.inscrit) onInscrit();
+  }
 
   @override
   Widget build(BuildContext context) {
     if (!session.patientConnecte) {
-      return Text(
-        tr(
-          'Pas besoin de compte pour chercher. Votre numéro sera demandé seulement pour réserver.',
-        ),
-        textAlign: TextAlign.center,
-        style: const TextStyle(color: texteDoux, fontSize: 13),
+      return Column(
+        children: [
+          Text(
+            tr(
+              'Pas besoin de compte pour chercher. Il en faut un seulement pour réserver.',
+            ),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: texteDoux, fontSize: 13),
+          ),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: () => _acces(context),
+                child: Text(tr('Se connecter')),
+              ),
+              TextButton(
+                onPressed: () => _acces(context, inscription: true),
+                child: Text(tr('S\'inscrire')),
+              ),
+            ],
+          ),
+        ],
       );
     }
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         const Icon(Icons.verified_user_outlined, size: 16, color: texteDoux),
         const SizedBox(width: 6),
         Text(
-          trf('Connecté : {t}', {'t': session.telephonePatient ?? ''}),
+          trf('Connecté : {t}', {
+            't':
+                '${session.prenomPatient ?? ''} · ${session.telephonePatient ?? ''}',
+          }),
           style: const TextStyle(color: texteDoux, fontSize: 13),
         ),
         TextButton(
-          onPressed: () {
-            session.deconnecterPatient();
+          onPressed: () async {
+            await api.seDeconnecter(Role.patient);
             onChange();
           },
           child: Text(tr('Se déconnecter')),

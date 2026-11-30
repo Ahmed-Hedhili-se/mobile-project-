@@ -49,9 +49,139 @@ Future<void> reserverDans(
         builder: (_) => ReservationScreen(reservationId: r.id, initiale: r),
       ),
     );
+  } on ApiException catch (e) {
+    if (!context.mounted) return;
+    if (!e.indisponible) {
+      afficherMessage(context, e.message, erreur: true);
+      return;
+    }
+    final zone = delegation ?? pharmacie.delegation;
+    final autre = await showModalBottomSheet<(Pharmacie, int)>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _FeuilleIndisponible(
+        motif: e.message,
+        exclue: pharmacie,
+        medicament: medicament,
+        delegation: zone,
+        niveau: niveau,
+      ),
+    );
+    if (autre != null && context.mounted) {
+      await reserverDans(
+        context,
+        pharmacie: autre.$1,
+        medicament: medicament,
+        ordonnance: ordonnance,
+        delegation: zone,
+        niveau: autre.$2,
+      );
+    }
   } catch (e) {
     if (context.mounted) afficherMessage(context, e.toString(), erreur: true);
   }
+}
+
+/// DS4, étape 7 : « Indisponible » et les autres officines, en élargissant si besoin.
+class _FeuilleIndisponible extends StatefulWidget {
+  const _FeuilleIndisponible({
+    required this.motif,
+    required this.exclue,
+    required this.medicament,
+    required this.delegation,
+    required this.niveau,
+  });
+
+  final String motif;
+  final Pharmacie exclue;
+  final Medicament medicament;
+  final String delegation;
+  final int niveau;
+
+  @override
+  State<_FeuilleIndisponible> createState() => _FeuilleIndisponibleState();
+}
+
+class _FeuilleIndisponibleState extends State<_FeuilleIndisponible> {
+  late final Future<(List<Pharmacie>, int)> _autres = _chercher();
+
+  Future<(List<Pharmacie>, int)> _chercher() async {
+    var niveau = widget.niveau;
+    while (true) {
+      final r = await api.rechercher(
+        widget.medicament.id,
+        widget.delegation,
+        niveau: niveau,
+      );
+      final libres = [
+        for (final p in r.pharmacies)
+          if (p.reservable && p.id != widget.exclue.id) p,
+      ];
+      if (libres.isNotEmpty || !r.zone.peutElargir) {
+        return (libres.take(4).toList(), niveau);
+      }
+      niveau++;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            tr('Indisponible'),
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w600,
+              color: briqueNon,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(tr(widget.motif), style: const TextStyle(color: texteDoux)),
+          const SizedBox(height: 14),
+          FutureBuilder<(List<Pharmacie>, int)>(
+            future: _autres,
+            builder: (context, snap) {
+              if (snap.hasError) return Text(snap.error.toString());
+              if (!snap.hasData) return const Chargement();
+              final (liste, niveau) = snap.data!;
+              if (liste.isEmpty) {
+                return Text(
+                  tr('Aucune autre officine ouverte ne l\'a pour l\'instant.'),
+                );
+              }
+              return Panneau(
+                lignes: [
+                  for (final p in liste)
+                    ListTile(
+                      leading: const Icon(
+                        Icons.local_pharmacy_rounded,
+                        color: vertCroix,
+                      ),
+                      title: Text(
+                        p.nom,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        '${p.adresse} · ${distance(p.distanceKm ?? 0)}',
+                      ),
+                      trailing: FilledButton(
+                        onPressed: () => Navigator.of(context).pop((p, niveau)),
+                        child: Text(tr('Réserver')),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _FeuilleReservation extends StatefulWidget {

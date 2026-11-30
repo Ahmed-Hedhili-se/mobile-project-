@@ -10,6 +10,7 @@ import 'reservation_screen.dart';
 import 'resultats_screen.dart';
 
 /// Notifications : réservation confirmée / refusée / expirée, médicament de retour en stock.
+/// Visibles sans compte pour les alertes de cet appareil.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 

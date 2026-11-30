@@ -10,6 +10,7 @@ import '../../models.dart';
 import '../../theme.dart';
 import '../../widgets/communs.dart';
 import '../../widgets/croix_led.dart';
+import 'resultats_ordonnance_screen.dart';
 import 'resultats_screen.dart';
 import 'zone_profil.dart';
 
@@ -121,6 +122,20 @@ class _OrdonnanceScreenState extends State<OrdonnanceScreen> {
     } finally {
       if (mounted) setState(() => _envoi = false);
     }
+  }
+
+  /// DS3 : tous les médicaments de l'ordonnance en une seule recherche.
+  Future<void> _chercherTout() async {
+    final delegation = await delegationPourRecherche(context);
+    if (delegation == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ResultatsOrdonnanceScreen(
+          ordonnance: _ordonnance!,
+          delegation: delegation,
+        ),
+      ),
+    );
   }
 
   Future<void> _chercher(Medicament m) async {
@@ -358,37 +373,54 @@ class _OrdonnanceScreenState extends State<OrdonnanceScreen> {
 
   Widget _confirmee() {
     final o = _ordonnance!;
-    return Panneau(
-      lignes: [
-        for (final l in o.lignes)
-          ListTile(
-            contentPadding: const EdgeInsetsDirectional.fromSTEB(14, 8, 12, 8),
-            leading: BoiteMedicament(l.medicament.forme),
-            title: Text(
-              l.medicament.libelle,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              trf('Prescrit : {b}', {'b': boites(l.quantite)}),
-              style: const TextStyle(color: texteDoux),
-            ),
-            trailing: FilledButton(
-              onPressed: () => _chercher(l.medicament),
-              style: FilledButton.styleFrom(
-                backgroundColor: _cherches.contains(l.medicament.id)
-                    ? const Color(0xFFE3F3EA)
-                    : vertCroix,
-                foregroundColor: _cherches.contains(l.medicament.id)
-                    ? vertCroix
-                    : Colors.white,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+          onPressed: _chercherTout,
+          icon: const Icon(Icons.travel_explore_rounded),
+          label: Text(tr('Rechercher dans les pharmacies')),
+        ),
+        const SizedBox(height: 14),
+        Panneau(
+          lignes: [
+            for (final l in o.lignes)
+              ListTile(
+                contentPadding: const EdgeInsetsDirectional.fromSTEB(
+                  14,
+                  8,
+                  12,
+                  8,
+                ),
+                leading: BoiteMedicament(l.medicament.forme),
+                title: Text(
+                  l.medicament.libelle,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  trf('Prescrit : {b}', {'b': boites(l.quantite)}),
+                  style: const TextStyle(color: texteDoux),
+                ),
+                trailing: FilledButton(
+                  onPressed: () => _chercher(l.medicament),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _cherches.contains(l.medicament.id)
+                        ? const Color(0xFFE3F3EA)
+                        : vertCroix,
+                    foregroundColor: _cherches.contains(l.medicament.id)
+                        ? vertCroix
+                        : Colors.white,
+                  ),
+                  child: Text(
+                    _cherches.contains(l.medicament.id)
+                        ? tr('Revoir')
+                        : tr('Chercher'),
+                  ),
+                ),
               ),
-              child: Text(
-                _cherches.contains(l.medicament.id)
-                    ? tr('Revoir')
-                    : tr('Chercher'),
-              ),
-            ),
-          ),
+          ],
+        ),
       ],
     );
   }

@@ -277,12 +277,14 @@ class Etiquette extends StatelessWidget {
             ),
           if (icone != null) Icon(icone, size: 14, color: couleur),
           if (point || icone != null) const SizedBox(width: 6),
-          Text(
-            texte,
-            style: TextStyle(
-              color: couleur,
-              fontWeight: FontWeight.w600,
-              fontSize: 12.5,
+          Flexible(
+            child: Text(
+              texte,
+              style: TextStyle(
+                color: couleur,
+                fontWeight: FontWeight.w600,
+                fontSize: 12.5,
+              ),
             ),
           ),
         ],

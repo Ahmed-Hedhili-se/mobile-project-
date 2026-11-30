@@ -16,8 +16,8 @@ MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27017")
 MONGO_DB = os.getenv("MONGO_DB", "rxcare")
 
 COLLECTIONS = [
-    "medicaments", "pharmacies", "ordre", "pharmaciens", "stocks", "simu_mouvements",
-    "utilisateurs", "codes", "sessions", "ordonnances", "reservations", "alertes",
+    "medicaments", "pharmacies", "ordre", "pharmaciens", "stocks", "simu_mouvements", "simu_pannes",
+    "utilisateurs", "codes", "echecs", "sessions", "ordonnances", "reservations", "alertes",
     "notifications", "meta",
     # anciennes collections du premier MVP
     "demandes", "disponibilites",
@@ -36,18 +36,25 @@ def creer_index(db: Database) -> None:
     db.pharmacies.create_index([("location", GEOSPHERE)])
     db.pharmacies.create_index([("delegation", ASCENDING)])
     db.pharmacies.create_index([("gouvernorat", ASCENDING)])
-    db.pharmaciens.create_index([("telephone", ASCENDING)], unique=True)
+    db.pharmaciens.create_index([("email", ASCENDING)], unique=True)
     db.pharmaciens.create_index([("numero_ordre", ASCENDING)], unique=True)
     db.stocks.create_index([("pharmacie_id", ASCENDING), ("medicament_id", ASCENDING)], unique=True)
     db.stocks.create_index([("medicament_id", ASCENDING)])
     db.utilisateurs.create_index([("telephone", ASCENDING)], unique=True)
     # TTL : MongoDB supprime le document dès que `expire_le` est dépassé (vérification toutes les 60 s)
+    db.echecs.create_index([("expire_le", ASCENDING)], expireAfterSeconds=0)
     db.codes.create_index([("expire_le", ASCENDING)], expireAfterSeconds=0)
     db.sessions.create_index([("expire_le", ASCENDING)], expireAfterSeconds=0)
     db.ordonnances.create_index([("expire_le", ASCENDING)], expireAfterSeconds=0)
     db.notifications.create_index([("expire_le", ASCENDING)], expireAfterSeconds=0)
     db.notifications.create_index([("utilisateur_id", ASCENDING), ("cree_le", DESCENDING)])
-    db.reservations.create_index([("code", ASCENDING)], unique=True)
+    # Le code QR n'existe qu'après la confirmation : index partiel
+    db.reservations.create_index(
+        [("code", ASCENDING)], unique=True, partialFilterExpression={"code": {"$type": "string"}}
+    )
+    db.reservations.create_index([("statut", ASCENDING), ("expire_le", ASCENDING)])
+    db.notifications.create_index([("jeton_appareil", ASCENDING), ("cree_le", DESCENDING)])
+    db.notifications.create_index([("pharmacien_id", ASCENDING), ("cree_le", DESCENDING)])
     db.reservations.create_index([("utilisateur_id", ASCENDING), ("cree_le", DESCENDING)])
     db.reservations.create_index([("pharmacie_id", ASCENDING), ("statut", ASCENDING)])
     db.reservations.create_index([("statut", ASCENDING)])
@@ -59,8 +66,8 @@ def charger_donnees_demo(db: Database, reinitialiser: bool = False) -> None:
     if reinitialiser:
         for nom in COLLECTIONS:
             db[nom].drop()
-    # Ancien modèle (premier MVP) : on repart sur des données propres si elles sont présentes
-    if db.pharmacies.find_one({"logiciel": {"$exists": False}}):
+    # Ancien modèle (sans état d'officine ni mot de passe) : on repart sur des données propres
+    if db.pharmacies.find_one({"etat": {"$exists": False}}):
         for nom in COLLECTIONS:
             db[nom].drop()
     if db.medicaments.count_documents({}) == 0:

@@ -1,41 +1,40 @@
-# RX Care — MVP
+# RX Care
 
-Application mobile qui montre quelles pharmacies proches ont un médicament.
-Le patient envoie une demande, les pharmacies de sa zone répondent en un geste, et le patient voit
-les réponses en direct. Si personne n'a le médicament, il élargit la zone.
-
-Le périmètre du MVP et la priorisation des fonctionnalités sont décrits dans [docs/MVP.md](docs/MVP.md).
+Application mobile pour trouver un médicament dans les pharmacies proches et le réserver.
+Le patient cherche sans compte (nom, voix ou ordonnance scannée) et voit le niveau de stock de
+chaque officine. Pour réserver, il se connecte : le pharmacien a 15 min pour confirmer, puis le
+patient a 2 h pour retirer avec son QR code.
 
 ```
-RX Care/
-├── backend/                API FastAPI + MongoDB
-│   ├── app/
-│   │   ├── main.py         routes de l'API
-│   │   ├── services.py     logique : demandes, réponses, tableau des disponibilités
-│   │   ├── zones.py        gouvernorats, délégations, élargissement de la zone
-│   │   ├── db.py           connexion MongoDB, index (TTL 48 h, géospatial)
-│   │   ├── seed_data.py    catalogue et pharmacies de démonstration
-│   │   ├── schemas.py      validation des requêtes
-│   │   └── reset.py        remise à zéro de la base
-│   ├── tests/test_api.py   8 tests (parcours complet, élargissement…)
-│   └── requirements.txt
-├── rx_care/                application Flutter
-│   ├── lib/
-│   │   ├── main.dart
-│   │   ├── config.dart     adresse de l'API
-│   │   ├── api.dart        client de l'API
-│   │   ├── models.dart     objets (médicament, demande, disponibilité…)
-│   │   ├── screens/
-│   │   │   ├── accueil_screen.dart
-│   │   │   ├── patient/     recherche, résultats en direct
-│   │   │   └── pharmacien/  choix de la pharmacie, demandes, mes disponibilités
-│   │   └── widgets/
-│   ├── test/widget_test.dart
-│   ├── android/app/src/main/AndroidManifest.xml   (accès réseau déjà configuré)
-│   └── pubspec.yaml
-├── demarrer_api.ps1        lance l'API en une commande
-└── docs/MVP.md             périmètre du MVP
+backend/app/     API FastAPI + MongoDB
+rx_care/lib/     application Flutter (patient et pharmacien)
+backend/tests/   tests de l'API
+rx_care/test/    tests de l'application
 ```
+
+## Conformité aux diagrammes de séquence
+
+| Diagramme | Serveur | Application |
+|---|---|---|
+| DS1 S'inscrire (patient) : code SMS, prénom, mot de passe | `auth.py` | `widgets/connexion.dart` |
+| DS2 Se connecter (téléphone ou e-mail + mot de passe) | `auth.py`, `pharmacien.py` | `widgets/connexion.dart`, `pharmacien_accueil_screen.dart` |
+| DS3 Consulter la disponibilité, alerte sans compte | `recherche.py`, `alertes.py`, `ocr.py` | `ordonnance_screen.dart`, `resultats_ordonnance_screen.dart`, `resultats_screen.dart` |
+| DS4 Réserver | `reservations.py` | `reserver_sheet.dart`, `reservation_screen.dart`, `officine_screen.dart` |
+| DS5 Scanner le QR (un scan valide → RETIRÉE) | `reservations.verifier_qr` | `scan_screen.dart` |
+| DS6 Inscrire son officine (EN_VÉRIFICATION → ACTIVE ou REFUSÉE) | `pharmacien.inscrire` | `inscription_screen.dart` |
+| DS7 Stock affiché = stock lu − en attente, toutes les 5 min | `stock.py`, horloge de `main.py` | |
+| DS8 Délais : 15 min → ANNULÉE, 2 h → EXPIRÉE | `reservations.mettre_a_jour_statuts`, horloge de `main.py` | |
+
+Écarts et services simulés :
+
+- **OCR (DS3, étape 3)** : le diagramme le place dans l'application ; il est fait par le serveur
+  (l'image n'est pas conservée), ce qui fonctionne aussi sur le web.
+- **Service SMS** : simulé, le code s'affiche dans l'application (`RXCARE_SMS_DEMO=0` pour le masquer).
+- **Notifications push** : pas encore de FCM. L'application interroge le serveur ; le « jeton de
+  l'appareil » est un identifiant aléatoire créé par l'application.
+- **Cartographie** : plan dessiné par l'application ; l'itinéraire s'ouvre dans Google Maps.
+- **Position** : le centre de la délégation choisie (pas de GPS).
+- **Logiciel de l'officine** : simulé (`logiciel_officine.py`). Une clé valide commence par `RO-`.
 
 ## Prérequis
 
@@ -69,8 +68,10 @@ du Grand Tunis. Documentation interactive : <http://localhost:8000/docs>.
 
 | Commande (dans `backend`, venv activé) | Rôle |
 |---|---|
-| `python -m pytest` | Lance les 8 tests de l'API |
-| `python -m app.reset` | Remet la base à zéro (efface demandes et disponibilités) |
+| `python -m pytest` | Lance les tests de l'API |
+| `python -m app.reset` | Remet la base à zéro |
+
+Une base créée par l'ancienne version est remise à zéro automatiquement au premier lancement.
 
 ## 2. Lancer l'application
 
@@ -102,34 +103,23 @@ Pour un vrai téléphone : même Wi-Fi que le PC, adresse IP du PC avec `ipconfi
 
 Lancez l'application deux fois : sur l'émulateur (patient) et dans Chrome (pharmacien).
 
-1. **Patient** : *Je cherche un médicament* → Ariana → Ariana Ville → *Metformine 850 mg*.
-   La demande part vers les 3 pharmacies d'Ariana Ville.
-2. **Pharmacien** : *Je suis pharmacien* → Ariana → Ariana Ville → une pharmacie.
-   La demande apparaît dans l'onglet *Demandes* (rafraîchi toutes les 5 s) → **Disponible**.
-3. **Patient** : la pharmacie apparaît sur le tableau avec sa distance et l'heure de confirmation.
-4. **Patient** : cherchez *Insuline glargine* → personne dans la délégation → **Élargir à : Gouvernorat de l'Ariana**.
-   (Pour qu'une pharmacie l'ait, le pharmacien d'une autre délégation peut la publier avec **Déclarer**.)
-5. **Pharmacien** : onglet *Mes disponibilités* → **Plus disponible** → la pharmacie disparaît chez le patient.
+Comptes de démonstration des officines : `officine1@demo.rxcare.tn` (puis 2, 3…), mot de passe
+`demo1234`. La liste est dans l'écran *Je suis pharmacien*.
 
-## API
+1. **Patient** : *Je cherche un médicament* → cherchez *Metformine 850 mg* (sans compte).
+2. **Patient** : *Réserver* → *S'inscrire* (numéro, code affiché, prénom, mot de passe).
+3. **Pharmacien** : connectez l'officine choisie → « Nouvelle réservation » → **Confirmer**.
+4. **Patient** : le QR code apparaît (2 h).
+5. **Pharmacien** : **Scanner un QR** (ou taper le code) → « Remis au patient ».
+6. **Ordonnance** : scannez une image de `docs/ordonnances_demo/` → *Rechercher dans les pharmacies*.
+7. **Inscription d'une officine** : *Inscrire mon officine*, avec un numéro proposé et la clé démo.
 
-| Méthode | Route | Rôle |
-|---|---|---|
-| GET | `/api/zones` | Gouvernorats et délégations |
-| GET | `/api/medicaments?q=` | Recherche dans le catalogue (sans accents) |
-| GET | `/api/pharmacies?delegation=` | Pharmacies d'une délégation |
-| POST | `/api/demandes` | Le patient envoie une demande |
-| GET | `/api/demandes/{id}` | Suivi : réponses et tableau des disponibilités, trié par distance |
-| POST | `/api/demandes/{id}/elargir` | Délégation → gouvernorat → voisins → toute la Tunisie |
-| GET | `/api/pharmacies/{id}/demandes` | Demandes de la zone en attente de réponse |
-| POST | `/api/pharmacies/{id}/reponses` | Réponse : `disponible`, `partiel` ou `non` |
-| GET | `/api/pharmacies/{id}/disponibilites` | Disponibilités publiées par la pharmacie |
-| PUT | `/api/pharmacies/{id}/disponibilites/{medicament}` | Publier / reconfirmer (48 h) |
-| DELETE | `/api/pharmacies/{id}/disponibilites/{medicament}` | « Plus disponible » |
+La documentation de l'API est sur <http://localhost:8000/docs>.
 
-## Limites assumées du MVP
+## Avant une mise en production
 
-- Les pharmacies et leurs positions sont **fictives** (démonstration).
-- Le pharmacien choisit sa pharmacie dans une liste : pas encore de compte ni de mot de passe.
-- Les écrans se rafraîchissent toutes les 5 secondes ; les notifications push (FCM) viendront ensuite.
-- Pas encore de GPS, de carte, ni de lecture d'ordonnance par photo.
+- Retirer les routes `/api/demo/*` (elles publient les mots de passe de démonstration).
+- Brancher un service SMS, FCM et la vraie API des logiciels d'officine ; chiffrer la clé de lecture.
+- Passer en HTTPS, restreindre CORS, limiter le débit des envois de SMS.
+- Ajouter la réinitialisation du mot de passe (absente des diagrammes).
+- Les pharmacies et leurs positions sont **fictives**.

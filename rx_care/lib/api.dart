@@ -10,10 +10,13 @@ import 'models.dart';
 import 'session.dart';
 
 class ApiException implements Exception {
-  ApiException(this.message, {this.statusCode});
+  ApiException(this.message, {this.statusCode, this.indisponible = false});
 
   final String message;
   final int? statusCode;
+
+  /// Officine fermée, en pause ou sans assez de stock : proposer d'autres officines.
+  final bool indisponible;
 
   @override
   String toString() => message;
@@ -73,6 +76,23 @@ class Api {
         as Json,
   );
 
+  Future<RechercheMultiple> rechercherPlusieurs(
+    List<String> medicamentIds,
+    String delegation, {
+    int niveau = 1,
+  }) async {
+    final uri = Uri.parse('$_base/api/recherche/ordonnance').replace(
+      queryParameters: {
+        'medicament_id': medicamentIds,
+        'delegation': delegation,
+        'niveau': '$niveau',
+      },
+    );
+    return RechercheMultiple.fromJson(
+      await _envoyer(http.Request('GET', uri)) as Json,
+    );
+  }
+
   Future<Garde> garde(String delegation, {int niveau = 2}) async =>
       Garde.fromJson(
         await _requete(
@@ -102,6 +122,7 @@ class Api {
         await _requete(
               'POST',
               '/api/ordonnances',
+              role: Role.patient, // rattachée au compte si on est connecté
               corps: {
                 'lignes': [
                   for (final l in lignes)
@@ -112,17 +133,15 @@ class Api {
             as Json,
       );
 
-  // ------------------------------------------------------------ connexion
+  // ------------------------------------------------------------ comptes
 
-  Future<CodeEnvoye> demanderCode(
-    String telephone, {
-    String role = 'patient',
-  }) async {
+  /// DS1 : envoie le code SMS (refusé si un compte existe déjà).
+  Future<CodeEnvoye> demanderCode(String telephone) async {
     final data =
         await _requete(
               'POST',
               '/api/auth/code',
-              corps: {'telephone': telephone, 'role': role},
+              corps: {'telephone': telephone},
             )
             as Json;
     return CodeEnvoye(
@@ -131,34 +150,87 @@ class Api {
     );
   }
 
-  Future<void> connecterPatient(String telephone, String code) async {
+  /// DS1 : renvoie la preuve que le numéro est vérifié.
+  Future<String> verifierCode(String telephone, String code) async {
     final data =
         await _requete(
               'POST',
-              '/api/auth/patient',
-              corps: {
-                'telephone': telephone,
-                'code': code,
-                'langue': session.langue,
-              },
+              '/api/auth/code/verifier',
+              corps: {'telephone': telephone, 'code': code},
             )
             as Json;
-    session.connecterPatient(
-      data['jeton'] as String,
-      data['telephone'] as String,
-    );
+    return data['verification'] as String;
   }
 
-  Future<Officine> connecterPharmacien(String telephone, String code) async {
+  /// DS1 : crée le compte et ouvre la session.
+  Future<void> creerCompte({
+    required String telephone,
+    required String verification,
+    required String prenom,
+    required String motDePasse,
+  }) async => _ouvrirSessionPatient(
+    await _requete(
+          'POST',
+          '/api/auth/inscription',
+          corps: {
+            'telephone': telephone,
+            'verification': verification,
+            'prenom': prenom,
+            'mot_de_passe': motDePasse,
+            'langue': session.langue,
+          },
+        )
+        as Json,
+  );
+
+  /// DS2, côté patient.
+  Future<void> connecterPatient(String telephone, String motDePasse) async =>
+      _ouvrirSessionPatient(
+        await _requete(
+              'POST',
+              '/api/auth/connexion',
+              corps: {
+                'identifiant': telephone,
+                'mot_de_passe': motDePasse,
+                'role': 'patient',
+              },
+            )
+            as Json,
+      );
+
+  void _ouvrirSessionPatient(Json data) => session.connecterPatient(
+    data['jeton'] as String,
+    data['telephone'] as String,
+    data['prenom'] as String,
+  );
+
+  /// DS2, côté pharmacien : l'identifiant est l'e-mail.
+  Future<Officine> connecterPharmacien(String email, String motDePasse) async {
     final data =
         await _requete(
               'POST',
-              '/api/auth/pharmacien',
-              corps: {'telephone': telephone, 'code': code},
+              '/api/auth/connexion',
+              corps: {
+                'identifiant': email,
+                'mot_de_passe': motDePasse,
+                'role': 'pharmacien',
+              },
             )
             as Json;
     session.connecterPharmacien(data['jeton'] as String);
     return Officine.fromJson(data);
+  }
+
+  /// Ferme la session sur le serveur, puis l'oublie sur le téléphone.
+  Future<void> seDeconnecter(Role role) async {
+    try {
+      await _requete('POST', '/api/auth/deconnexion', role: role);
+    } on ApiException {
+      // Hors ligne : la session expirera d'elle-même
+    }
+    role == Role.patient
+        ? session.deconnecterPatient()
+        : session.deconnecterPharmacien();
   }
 
   // ------------------------------------------------------------ réservations (patient)
@@ -202,11 +274,6 @@ class Api {
 
   Future<Reservation> annuler(String id) async => Reservation.fromJson(
     await _requete('POST', '/api/reservations/$id/annuler', role: Role.patient)
-        as Json,
-  );
-
-  Future<Reservation> recupere(String id) async => Reservation.fromJson(
-    await _requete('POST', '/api/reservations/$id/recupere', role: Role.patient)
         as Json,
   );
 
@@ -260,6 +327,21 @@ class Api {
   Future<void> notificationsLues() =>
       _requete('POST', '/api/notifications/lues', role: Role.patient);
 
+  Future<Notifications> notificationsOfficine() async => Notifications.fromJson(
+    await _requete(
+          'GET',
+          '/api/pharmacien/notifications',
+          role: Role.pharmacien,
+        )
+        as Json,
+  );
+
+  Future<void> notificationsOfficineLues() => _requete(
+    'POST',
+    '/api/pharmacien/notifications/lues',
+    role: Role.pharmacien,
+  );
+
   // ------------------------------------------------------------ pharmacien
 
   Future<InfoOrdre> verifierOrdre(String numero) async => InfoOrdre.fromJson(
@@ -271,19 +353,30 @@ class Api {
         as Json,
   );
 
-  Future<Officine> inscrire(
-    String numero,
-    String telephone,
-    String code,
-  ) async {
+  /// DS6 : les deux étapes du formulaire sont envoyées ensemble.
+  Future<Officine> inscrire({
+    required String numeroOrdre,
+    required String email,
+    required String ouverture,
+    required String fermeture,
+    required List<String> gardes,
+    required String logiciel,
+    required String cle,
+    required String motDePasse,
+  }) async {
     final data =
         await _requete(
               'POST',
               '/api/pharmaciens/inscription',
               corps: {
-                'numero_ordre': numero,
-                'telephone': telephone,
-                'code': code,
+                'numero_ordre': numeroOrdre,
+                'email': email,
+                'ouverture': ouverture,
+                'fermeture': fermeture,
+                'gardes': gardes,
+                'logiciel': logiciel,
+                'cle': cle,
+                'mot_de_passe': motDePasse,
               },
             )
             as Json;
@@ -371,21 +464,13 @@ class Api {
     corps: {'motif': motif},
   );
 
+  /// DS5 : un QR valide passe directement la réservation à « retirée ».
   Future<Reservation> lireQr(String contenu) async => Reservation.fromJson(
     await _requete(
           'POST',
           '/api/pharmacien/qr',
           role: Role.pharmacien,
           corps: {'contenu': contenu},
-        )
-        as Json,
-  );
-
-  Future<Reservation> remettre(String id) async => Reservation.fromJson(
-    await _requete(
-          'POST',
-          '/api/pharmacien/reservations/$id/remettre',
-          role: Role.pharmacien,
         )
         as Json,
   );
@@ -418,6 +503,7 @@ class Api {
       requete.body = jsonEncode(corps);
     }
     _authentifier(requete, role);
+    requete.headers['X-Appareil'] = session.jetonAppareil;
     return _envoyer(requete, role: role);
   }
 
@@ -458,17 +544,23 @@ class Api {
       if (role == Role.pharmacien) session.deconnecterPharmacien();
     }
     if (reponse.statusCode >= 400) {
-      final detail = data is Map ? data['detail'] : null;
+      var detail = data is Map ? data['detail'] : null;
+      var indisponible = false;
+      if (detail is Map) {
+        indisponible = detail['indisponible'] == true;
+        detail = detail['message'];
+      }
       throw ApiException(
         detail is String
             ? tr(detail)
             : trf('Erreur {n}', {'n': reponse.statusCode}),
         statusCode: reponse.statusCode,
+        indisponible: indisponible,
       );
     }
     return data;
   }
 }
 
-/// Instance partagée par toute l'application.
-final api = Api();
+/// Instance partagée par toute l'application (remplaçable dans les tests).
+Api api = Api();
