@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pymongo.database import Database
 
 from . import alertes as al
-from . import auth, logiciel_officine, ocr, pharmacien as ph, recherche as rc, reservations as rs
+from . import auth, logiciel_officine, ocr, vision, pharmacien as ph, recherche as rc, reservations as rs
 from . import horloge
 from .auth import appareil, db_de, patient_connecte, patient_facultatif, pharmacien_connecte
 from .db import connecter, initialiser
@@ -97,6 +97,7 @@ def accueil(db: Database = Db):
         "medicaments": db.medicaments.count_documents({}),
         "pharmacies": db.pharmacies.count_documents({}),
         "ocr": ocr.ocr_disponible(),
+        "vision": vision.disponible(),
         "documentation": "/docs",
         "application": "/app",
     }
@@ -156,9 +157,7 @@ async def lire_ordonnance(image: UploadFile = File(...), db: Database = Db):
     contenu = await image.read()
     if len(contenu) > 12 * 1024 * 1024:
         raise HTTPException(413, "Image trop lourde (12 Mo maximum)")
-    lignes = ocr.lire_lignes(contenu)
-    trouves = ocr.interpreter(lignes, list(db.medicaments.find()))
-    return {"lignes_lues": len(lignes), "medicaments": trouves}
+    return await asyncio.to_thread(ocr.lire_ordonnance, contenu, list(db.medicaments.find()))
 
 
 @app.post("/api/ordonnances", status_code=201)

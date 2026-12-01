@@ -7,6 +7,7 @@ pillow
 numpy
 rapidocr_onnxruntime==1.4.4; python_version < "3.13"
 rapidocr_onnxruntime; python_version >= "3.13"
+# Lecture d'ordonnance par un modèle de vision (appel HTTP) et tests
+httpx
 # tests
 pytest
-httpx

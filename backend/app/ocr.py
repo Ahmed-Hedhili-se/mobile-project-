@@ -1,6 +1,10 @@
-"""Lecture d'ordonnance : OCR (RapidOCR, modèle ONNX local) puis rapprochement avec le catalogue.
+"""Lecture d'ordonnance : modèle de vision (si configuré) ou OCR local, puis rapprochement
+avec le catalogue.
 
-Étapes :
+`lire_ordonnance` essaie d'abord le modèle de vision (voir vision.py), puis l'OCR local
+(RapidOCR, modèle ONNX) s'il est indisponible, en erreur, ou s'il ne trouve aucun médicament.
+
+Étapes de l'OCR :
 1. l'OCR rend des lignes de texte ;
 2. chaque ligne est comparée aux noms du catalogue (DCI et marques tunisiennes courantes),
    en tolérant les fautes de lecture ;
@@ -9,12 +13,14 @@
    l'image n'est ni stockée ni transmise ailleurs.
 """
 import io
+import logging
 import re
 from difflib import SequenceMatcher
 from functools import lru_cache
 
 from fastapi import HTTPException
 
+from . import vision
 from .seed_data import normaliser
 
 SEUIL = 0.78
@@ -174,3 +180,33 @@ def interpreter(lignes: list[str], medicaments: list[dict]) -> list[dict]:
             }
         )
     return resultat
+
+
+# ------------------------------------------------------------------ point d'entrée
+
+
+def _par_modele(image: bytes, medicaments: list[dict]) -> list[dict]:
+    lignes = vision.lire_lignes(image)
+    textes = [vision.en_texte(ligne) for ligne in lignes]
+    trouves = interpreter(textes, medicaments)
+    par_texte = dict(zip(textes, lignes))
+    for t in trouves:
+        origine = par_texte.get(t["texte_lu"])
+        if origine:
+            t["texte_lu"] = str(origine.get("texte") or t["texte_lu"])
+            if not origine.get("lisible", True):
+                t["a_verifier"] = True  # le modèle hésitait : le patient doit confirmer
+    return trouves
+
+
+def lire_ordonnance(image: bytes, medicaments: list[dict]) -> dict:
+    """Renvoie {"methode": "modele" | "ocr", "lignes_lues": n, "medicaments": [...]}."""
+    if vision.disponible():
+        try:
+            trouves = _par_modele(image, medicaments)
+            if trouves:
+                return {"methode": "modele", "lignes_lues": len(trouves), "medicaments": trouves}
+        except Exception as e:  # réseau, quota, réponse inattendue, image illisible…
+            logging.getLogger("rxcare").warning("Lecture par le modèle impossible (%s) : OCR local", type(e).__name__)
+    lignes = lire_lignes(image)
+    return {"methode": "ocr", "lignes_lues": len(lignes), "medicaments": interpreter(lignes, medicaments)}

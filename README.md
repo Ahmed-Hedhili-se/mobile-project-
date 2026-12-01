@@ -27,8 +27,9 @@ rx_care/test/    tests de l'application
 
 Écarts et services simulés :
 
-- **OCR (DS3, étape 3)** : le diagramme le place dans l'application ; il est fait par le serveur
-  (l'image n'est pas conservée), ce qui fonctionne aussi sur le web.
+- **Lecture de l'ordonnance (DS3, étape 3)** : le diagramme la place dans l'application ; elle est
+  faite par le serveur (l'image n'est pas conservée), ce qui fonctionne aussi sur le web.
+  Voir « Lecture d'ordonnance » ci-dessous.
 - **Service SMS** : simulé, le code s'affiche dans l'application (`RXCARE_SMS_DEMO=0` pour le masquer).
 - **Notifications push** : pas encore de FCM. L'application interroge le serveur ; le « jeton de
   l'appareil » est un identifiant aléatoire créé par l'application.
@@ -98,6 +99,28 @@ Puis lancez l'application :
 Pour un vrai téléphone : même Wi-Fi que le PC, adresse IP du PC avec `ipconfig`, et port 8000 ouvert
 (PowerShell administrateur) :
 `New-NetFirewallRule -DisplayName "RX Care API" -Direction Inbound -LocalPort 8000 -Protocol TCP -Action Allow`
+
+## Lecture d'ordonnance
+
+Deux lecteurs, essayés dans l'ordre (`backend/app/ocr.py`) :
+
+1. **Modèle de vision** (`vision.py`), si `ANTHROPIC_API_KEY` est définie : il lit la photo, y compris
+   l'écriture manuscrite, et renvoie des lignes structurées (nom, dosage, quantité).
+2. **OCR local** (RapidOCR), sinon, ou si le modèle échoue ou ne trouve rien.
+
+Dans les deux cas, les lignes sont rapprochées du catalogue : un médicament absent du catalogue
+est ignoré, et le patient confirme chaque ligne dans l'application (« À vérifier » si la lecture est
+incertaine).
+
+```powershell
+$env:ANTHROPIC_API_KEY = "sk-ant-..."       # active le modèle de vision
+$env:RXCARE_VISION_MODEL = "claude-sonnet-5-5"   # facultatif
+$env:RXCARE_VISION = "0"                    # coupe le modèle même avec une clé
+```
+
+**Confidentialité** : sans clé, aucune image ne quitte le serveur. Avec une clé, la photo de
+l'ordonnance est envoyée au service du modèle (l'image seule, sans numéro ni nom) ; elle n'est jamais
+enregistrée par RX Care. À indiquer au patient avant la mise en production.
 
 ## 3. Démonstration (patient + pharmacien)
 
