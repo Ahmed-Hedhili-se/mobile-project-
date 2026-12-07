@@ -1,0 +1,10 @@
+{
+  "officine": {"nom": "Pharmacie Ben Salah", "adresse": "Avenue de l'Environnement, Raoued", "titulaire": "Sami Ben Salah"},
+  "produits": [
+    {"codeProduit": "6190000000011", "quantite": 6},
+    {"codeProduit": "6190000000028", "quantite": 1},
+    {"codeProduit": "6190000000035", "quantite": 0},
+    {"codeProduit": "6190000000042", "quantite": 25},
+    {"codeProduit": "9990000000000", "quantite": 3}
+  ]
+}

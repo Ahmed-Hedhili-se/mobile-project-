@@ -1,0 +1,9 @@
+{
+  "officine": {"nom": "Pharmacie El Ghazela", "adresse": "Rue Ibn Khaldoun, Cité El Ghazela, Ariana", "titulaire": "Leila Trabelsi"},
+  "produits": [
+    {"codeProduit": "6190000000011", "quantite": 2},
+    {"codeProduit": "6190000000028", "quantite": 4},
+    {"codeProduit": "6190000000035", "quantite": 3},
+    {"codeProduit": "6190000000059", "quantite": 8}
+  ]
+}
