@@ -90,7 +90,7 @@ def test_remise_au_comptoir(client, db):
 
 def test_qr_d_une_autre_officine_refuse(client, db):
     p = connecter_patient(client)
-    ph_bs, ph_eg = connecter_pharmacien(client), connecter_pharmacien(client, "el.ghazela@example.tn")
+    ph_bs, ph_eg = connecter_pharmacien(client), connecter_pharmacien(client, "leila.trabelsi.rx@gmail.com")
     rid = reserver(client, p).json()["_id"]
     client.post(f"/reservations/{rid}/confirmer", headers=ph_bs)
     qr = db.reservations.find_one({"_id": rid})["codeQR"]

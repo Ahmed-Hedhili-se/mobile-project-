@@ -63,7 +63,7 @@ def connecter_patient(client, tel="+21622418412", prenom="Amel"):
     return {"Authorization": "Bearer " + r["jeton"]}
 
 
-def connecter_pharmacien(client, email="ben.salah@example.tn"):
+def connecter_pharmacien(client, email="sami.bensalah.rx@gmail.com"):
     r = client.post("/auth/pharmacien/connexion", json={"email": email, "motDePasse": "motdepasse123"})
     assert r.status_code == 200, r.text
     return {"Authorization": "Bearer " + r.json()["jeton"]}

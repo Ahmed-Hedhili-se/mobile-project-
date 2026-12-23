@@ -20,10 +20,10 @@ MEDICAMENTS = [
 
 OFFICINES = [
     dict(_id="off-ben-salah", ph="ph-ben-salah", nom="Pharmacie Ben Salah", titulaire="Sami Ben Salah",
-         email="ben.salah@example.tn", ordre="ORD-1042", adresse="Avenue de l'Environnement, Raoued",
+         email="sami.bensalah.rx@gmail.com", ordre="ORD-1042", adresse="Avenue de l'Environnement, Raoued",
          gouvernorat="Ariana", delegation="Raoued", lat=36.9436, lng=10.1826, cle="cle-ben-salah"),
     dict(_id="off-el-ghazela", ph="ph-el-ghazela", nom="Pharmacie El Ghazela", titulaire="Leila Trabelsi",
-         email="el.ghazela@example.tn", ordre="ORD-2210", adresse="Rue Ibn Khaldoun, Cité El Ghazela, Ariana",
+         email="leila.trabelsi.rx@gmail.com", ordre="ORD-2210", adresse="Rue Ibn Khaldoun, Cité El Ghazela, Ariana",
          gouvernorat="Ariana", delegation="Raoued", lat=36.8935, lng=10.1859, cle="cle-el-ghazela"),
 ]
 
@@ -58,5 +58,5 @@ if __name__ == "__main__":
         db.client.drop_database(db.name)
     seed(db)
     print("officines :", [(o["nom"], o["etat"]) for o in db.officines.find()])
-    print("connexion pharmacien : ben.salah@example.tn / motdepasse123")
-    print("connexion patient    : 20000000 (Amel) ; code 123456 si le serveur est lancé avec RXCARE_CODE_DEMO=123456")
+    print("connexion pharmacien : sami.bensalah.rx@gmail.com / motdepasse123")
+    print("connexion patient    : 22418375 (Amel) ; code 123456 si le serveur est lancé avec RXCARE_CODE_DEMO=123456")

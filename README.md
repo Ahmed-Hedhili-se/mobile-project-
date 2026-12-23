@@ -117,7 +117,7 @@ python seed.py --reset
 **4. Lancer le serveur** :
 
 ```powershell
-$env:RXCARE_CODE_DEMO="123456"     # code SMS fixe, seulement pour le numéro de démo 20000000
+$env:RXCARE_CODE_DEMO="123456"     # code SMS fixe, seulement pour le numéro de démo 22418375
 uvicorn main:app --reload --host 0.0.0.0
 ```
 
@@ -201,8 +201,8 @@ ou régler la position de l'émulateur sur Raoued (36.944, 10.183).
 
 | Rôle | Identifiants |
 |---|---|
-| Patient | numéro `20000000`, code SMS `123456` (serveur lancé avec `RXCARE_CODE_DEMO`) |
-| Pharmacien | `ben.salah@example.tn` / `motdepasse123` |
+| Patient | numéro `22418375`, code SMS `123456` (serveur lancé avec `RXCARE_CODE_DEMO`) |
+| Pharmacien | `sami.bensalah.rx@gmail.com` / `motdepasse123` |
 
 1. **Patient** : rechercher « Glucophage », choisir la zone Raoued, ouvrir la Pharmacie Ben Salah, Réserver, se connecter.
 2. **Pharmacien** : Demandes → ouvrir la demande → Confirmer la réservation.

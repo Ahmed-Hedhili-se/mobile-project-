@@ -7,7 +7,7 @@ CODE_ESSAIS_MAX = 5
 CODE_DELAI_RENVOI = timedelta(seconds=60)
 
 # Patient de démonstration créé par seed.py
-TELEPHONE_DEMO = "+21620000000"
+TELEPHONE_DEMO = "+21622418375"
 
 # DS3 / DS6 · délais de réservation
 DELAI_REPONSE = timedelta(minutes=15)

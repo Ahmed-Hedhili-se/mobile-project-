@@ -15,9 +15,9 @@ uvicorn main:app --reload         # puis http://127.0.0.1:8000/docs
 ```
 
 MongoDB doit tourner sur `mongodb://localhost:27017` (ou définir `MONGO_URL`).
-Connexion pharmacien de démonstration : `ben.salah@example.tn` / `motdepasse123`.
+Connexion pharmacien de démonstration : `sami.bensalah.rx@gmail.com` / `motdepasse123`.
 
-Patient de démonstration : Amel, numéro `20000000`. Le code SMS s'affiche dans la console ;
+Patient de démonstration : Amel, numéro `22418375`. Le code SMS s'affiche dans la console ;
 pour une démo, lancer le serveur avec un code fixe valable pour ce seul numéro :
 `$env:RXCARE_CODE_DEMO="123456"; uvicorn main:app --reload --host 0.0.0.0` (jamais en production).
 En développement, le code SMS s'affiche dans la console du serveur (`[SMS simulé]`).

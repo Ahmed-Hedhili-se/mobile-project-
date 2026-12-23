@@ -18,7 +18,7 @@ flutter run --dart-define=API_URL=http://192.168.1.20:8000     # vrai téléphon
 
 1. Patient : rechercher « Glucophage », choisir la zone Raoued, ouvrir Pharmacie Ben Salah, Réserver.
 2. Saisir un numéro à 8 chiffres ; le code SMS s'affiche dans la console du serveur.
-3. Pharmacien (`ben.salah@example.tn` / `motdepasse123`) : Demandes → ouvrir la demande → Confirmer la réservation.
+3. Pharmacien (`sami.bensalah.rx@gmail.com` / `motdepasse123`) : Demandes → ouvrir la demande → Confirmer la réservation.
 4. Patient : la réservation affiche le QR code.
 5. Pharmacien : Comptoir → scanner (ou saisir le code affiché sous le QR) → Remis au patient.
 
