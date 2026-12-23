@@ -23,7 +23,7 @@ flutter run --dart-define=API_URL=http://192.168.1.20:8000     # vrai téléphon
 5. Pharmacien : Comptoir → scanner (ou saisir le code affiché sous le QR) → Remis au patient.
 
 Sur émulateur, la position GPS par défaut est hors de Tunisie : choisir la zone à la main,
-ou régler la position dans l'émulateur (36.944, 10.183).
+ou régler la position dans l'émulateur (36.930, 10.183).
 
 ## Organisation
 

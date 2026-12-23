@@ -2,15 +2,19 @@
 
 **Trouver son médicament dans les pharmacies proches, le réserver, et le retirer au comptoir avec un QR code.**
 
+Dépôt GitHub : **https://github.com/Ahmed-Hedhili-se/mobile-project-**
+
 RX Care est une application mobile Android (Flutter) reliée à un serveur FastAPI et à une base MongoDB.
 Le patient voit quelles pharmacies autour de lui ont ses médicaments en stock, réserve, et n'a plus qu'un trajet à faire.
 Le pharmacien reçoit la demande, la confirme en 15 minutes et remet les boîtes au comptoir après avoir scanné le QR code.
 
-Projet d'application mobile · SUP'COM · 2026.
+Projet de développement mobile · SUP'COM · année universitaire 2026/2027 · encadrante : Dr. Maroua Nouioua.
+
+**Équipe RX-care** : Nouha Mansour, Youssef Boukhatem, Walid Bouassida, Mohamed Aziz Weili, Ahmed Hedhili.
 
 - [Télécharger l'APK](#apk)
 - [Fonctionnalités](#fonctionnalités)
-- [Architecture](#architecture)
+- [Architecture](#architecture) et [organisation du dépôt](#organisation-du-dépôt)
 - [Installer et lancer le backend](#backend--installation-et-exécution)
 - [Installer et lancer le frontend](#frontend--installation-et-exécution)
 - [Démonstration](#démonstration)
@@ -55,13 +59,13 @@ Application Flutter (Android)  ──HTTP + JSON──►  API FastAPI (port 800
 
 | Partie | Technologies | Dossier |
 |---|---|---|
-| Frontend | Flutter (Dart), http, geolocator, mobile_scanner, flutter_map, qr_flutter | [`RX_Care/rx_care`](RX_Care/rx_care) |
-| Backend | Python, FastAPI, uvicorn, Pydantic, pymongo | [`RX_Care/backend`](RX_Care/backend) |
+| Frontend | Flutter (Dart), http, geolocator, mobile_scanner, flutter_map, qr_flutter | [`RX_Care/rx_care`](https://github.com/Ahmed-Hedhili-se/mobile-project-/tree/main/RX_Care/rx_care) |
+| Backend | Python, FastAPI, uvicorn, Pydantic, pymongo | [`RX_Care/backend`](https://github.com/Ahmed-Hedhili-se/mobile-project-/tree/main/RX_Care/backend) |
 | Base de données | MongoDB (11 collections) | — |
 
 L'API compte 25 routes, documentées automatiquement sur `http://127.0.0.1:8000/docs`.
 Chaque route vient d'un message de nos diagrammes de séquence (DS1 à DS6).
-Le détail des routes est dans [`RX_Care/backend/README.md`](RX_Care/backend/README.md).
+Le détail des routes est dans [`RX_Care/backend/README.md`](https://github.com/Ahmed-Hedhili-se/mobile-project-/blob/main/RX_Care/backend/README.md).
 
 **Simulé pour le projet** : l'envoi des SMS (le code s'affiche dans la console du serveur), les notifications push,
 la lecture IA de l'ordonnance et le logiciel de la pharmacie (fichiers JSON dans `RX_Care/backend/data/editeur`).
@@ -69,12 +73,23 @@ la lecture IA de l'ordonnance et le logiciel de la pharmacie (fichiers JSON dans
 ### Organisation du dépôt
 
 ```
+README.md                   ce fichier
 RX_Care/
-  backend/          serveur FastAPI : main.py, seed.py, rxcare/ (routes, règles, tâches), tests/
-  rx_care/          application Flutter : lib/ (patient/, pharmacien/), test/, android/
-*.pdf, *.pptx, *.zip  livrables des semaines 3 et 4 : cas d'utilisation, maquettes, diagrammes
-Manuel_Installation_RX_Care.pdf
+  backend/                  serveur FastAPI : main.py, seed.py, rxcare/ (routes, règles, tâches), tests/
+  rx_care/                  application Flutter : lib/ (patient/, pharmacien/), test/, android/
+docs/
+  01_installation/          manuel d'installation de l'environnement
+  02_cas_utilisation/       diagrammes de cas d'utilisation (PDF et sources PlantUML)
+  03_maquettes/             cas d'utilisation, maquettes et prototypes (semaine 3)
+  04_diagrammes/            diagrammes de séquence et de classes, corrigés (semaine 4)
 ```
+
+| Document | Dossier |
+|---|---|
+| Manuel d'installation (semaine 1) | [`docs/01_installation`](https://github.com/Ahmed-Hedhili-se/mobile-project-/tree/main/docs/01_installation) |
+| Diagrammes de cas d'utilisation, sources PlantUML | [`docs/02_cas_utilisation`](https://github.com/Ahmed-Hedhili-se/mobile-project-/tree/main/docs/02_cas_utilisation) |
+| Cas d'utilisation, maquettes et prototypes (semaine 3) | [`docs/03_maquettes`](https://github.com/Ahmed-Hedhili-se/mobile-project-/tree/main/docs/03_maquettes) |
+| Diagrammes de séquence et de classes, version finale et corrections en couleur (semaine 4) | [`docs/04_diagrammes`](https://github.com/Ahmed-Hedhili-se/mobile-project-/tree/main/docs/04_diagrammes) |
 
 ---
 
@@ -193,7 +208,7 @@ Le fichier est créé dans `build/app/outputs/flutter-apk/app-release.apk`.
 Cet APK joint le serveur à l'adresse `http://10.0.2.2:8000`, c'est-à-dire le PC qui fait tourner l'émulateur.
 Pour un vrai téléphone, construire un APK avec l'adresse IP du PC (voir « Construire l'APK »).
 Sur l'émulateur, la position GPS par défaut est hors de Tunisie : choisir la zone à la main,
-ou régler la position de l'émulateur sur Raoued (36.944, 10.183).
+ou régler la position de l'émulateur sur Raoued (36.930, 10.183) : bouton ⋯ → Location → Set location.
 
 ---
 
@@ -204,9 +219,12 @@ ou régler la position de l'émulateur sur Raoued (36.944, 10.183).
 | Patient | numéro `22418375`, code SMS `123456` (serveur lancé avec `RXCARE_CODE_DEMO`) |
 | Pharmacien | `sami.bensalah.rx@gmail.com` / `motdepasse123` |
 
-1. **Patient** : rechercher « Glucophage », choisir la zone Raoued, ouvrir la Pharmacie Ben Salah, Réserver, se connecter.
-2. **Pharmacien** : Demandes → ouvrir la demande → Confirmer la réservation.
-3. **Patient** : Demandes → la réservation affiche le QR code (l'écran se met à jour toutes les 5 secondes).
-4. **Pharmacien** : Comptoir → scanner le QR, ou saisir le code affiché dessous → Remis au patient.
+1. **Patient** : Scanner une ordonnance → Galerie → photo d'une ordonnance (3 médicaments lus ; la lecture est simulée),
+   ou rechercher « Glucophage » à la main.
+2. **Patient** : Utiliser ma position (ou choisir la zone Raoued) → les pharmacies à moins de 5 km, en liste et sur la carte.
+3. **Patient** : ouvrir la Pharmacie Ben Salah → Réserver → se connecter avec le numéro et le code SMS.
+4. **Pharmacien** : Demandes → ouvrir la demande → Confirmer la réservation.
+5. **Patient** : Demandes → la réservation affiche le QR code (l'écran se met à jour toutes les 5 secondes).
+6. **Pharmacien** : Comptoir → scanner le QR, ou saisir le code affiché dessous → Vérifier le code → Remis au patient.
 
 Pour recommencer la démonstration avec des données neuves : `python seed.py --reset`.
