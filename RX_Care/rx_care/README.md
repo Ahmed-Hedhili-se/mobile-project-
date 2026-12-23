@@ -57,5 +57,5 @@ Après une modification du logo (`PeintreMarque`) : `flutter test tool/icone.dar
 - Arabe (droite à gauche), tableau de bord (V2).
 - Écarts avec les maquettes de la semaine 3 : pas de bouton « Appeler » (aucun numéro dans les données),
   pas de pharmacie de garde ni d'élargissement automatique, cartes d'illustration dessinées.
-- Production : `RXCARE_SECRET` à changer, HTTPS (l'app n'autorise `http://` qu'en développement),
+- Production : `RXCARE_SECRET` à changer, HTTPS (l'app autorise encore `http://`, voir `usesCleartextTraffic` dans `android/app/src/main/AndroidManifest.xml`),
   limite d'essais sur la connexion pharmacien, signature de l'APK.

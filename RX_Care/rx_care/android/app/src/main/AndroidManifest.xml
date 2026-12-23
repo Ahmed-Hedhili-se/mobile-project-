@@ -4,10 +4,14 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- usesCleartextTraffic : le serveur du projet tourne en http:// (PC local, 10.0.2.2 ou IP du Wi-Fi).
+         Sans cette ligne, l'APK release bloque http:// et affiche « Serveur injoignable ».
+         À retirer quand l'API sera servie en HTTPS. -->
     <application
         android:label="RX Care"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"

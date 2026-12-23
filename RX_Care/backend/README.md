@@ -25,7 +25,7 @@ En développement, le code SMS s'affiche dans la console du serveur (`[SMS simul
 ## Tests
 
 ```bash
-python -m pytest -q tests         # 33 tests, base MongoDB simulée (mongomock), pas besoin de MongoDB
+python -m pytest -q tests         # 34 tests, base MongoDB simulée (mongomock), pas besoin de MongoDB
 ```
 
 ## Routes
